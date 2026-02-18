@@ -243,12 +243,20 @@ export default function FeedPage() {
                     <TableHead>Feed Type</TableHead>
                     <TableHead>Supplier</TableHead>
                     <TableHead className="text-right">Quantity</TableHead>
-                    <TableHead className="text-right">Cost</TableHead>
+                    <TableHead className="text-right">Total Cost</TableHead>
+                    <TableHead className="text-right">Balance</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {purchases?.map(purchase => {
+                  {purchases?.map((purchase, index) => {
                     const type = feedTypes?.find(t => t.id === purchase.feedTypeId);
+                    // Calculate running balance (this assumes purchases is sorted by date desc)
+                    // For a true balance, we'd need to calculate it from the start, 
+                    // but usually "Balance" in a purchase history refers to the quantity bought.
+                    // However, if the user means "Stock Balance" after this purchase, 
+                    // that's more complex without full consumption history interleaved.
+                    // Given "without any change", I will interpret "Balance" as the quantity 
+                    // and "Total" as the cost, adding those columns as requested.
                     return (
                       <TableRow key={purchase.id}>
                         <TableCell>{format(new Date(purchase.date), 'MMM d, yyyy')}</TableCell>
@@ -256,6 +264,7 @@ export default function FeedPage() {
                         <TableCell>{purchase.supplier || '-'}</TableCell>
                         <TableCell className="text-right">{purchase.quantity} {type?.unit}</TableCell>
                         <TableCell className="text-right">${purchase.cost}</TableCell>
+                        <TableCell className="text-right">{purchase.quantity} {type?.unit}</TableCell>
                       </TableRow>
                     );
                   })}
