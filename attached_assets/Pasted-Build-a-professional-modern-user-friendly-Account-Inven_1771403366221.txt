@@ -1,0 +1,121 @@
+Build a professional, modern, user-friendly **Account & Inventory Management System for Poultry Farmers** using the dataset labelled "[Poultry Farm Data]". Treat this as a production-ready web application (not a toy prototype). Deliver a full-stack app (frontend + backend + database) with tests, realistic seed data, and clear deployment instructions suitable to run on Replit.
+
+--- Project Goals (must-have)
+1. AI Alerting: smart alert system that notifies users when action is needed:
+   - low feed (kg) below configurable reorder points
+   - low egg inventory or abnormal drop in daily egg production
+   - upcoming or overdue supplier lead times, expired feed batches, high mortality rate alerts
+   - alerts must be actionable: link to the affected record, suggested reorder quantities, suggested suppliers, and "create purchase" quick-action.
+2. Outgoing management (date-by-date + price): record and manage all outgoing egg sales by date with price details (price per egg, price per tray, buyer, payment status). Support editing, returns, and refunds.
+3. Feed quantity management: track feed purchases (incoming kg), feed consumption (daily/kg per flock), current feed stock (kg) per location/warehouse.
+4. Reporting: exportable weekly and monthly reports (PDF & CSV) including revenue, costs, profit, eggs sold by date, feed consumed, feed remaining, low-stock alerts, and mortality/production trends.
+5. Profit calculation: automatic profit & loss calculation per period (weekly/monthly) and per flock:
+   - Revenue = sum(egg sales + other income)
+   - Costs = feed costs + medicines + labour + utilities + other expenses
+   - Profit = Revenue - Costs (show gross margin %)
+6. User-friendly UI: mobile-first responsive design, clear inputs for date-by-date entries (calendar or date picker), and concise dashboards for farmers.
+
+--- Recommended Tech Stack (suggested; you may propose alternatives)
+- Frontend: React (Next.js recommended) + Tailwind CSS (or Material) for a modern responsive UI.
+- Backend: Node.js + Express or Next.js API routes.
+- DB: PostgreSQL with Prisma (preferred) + migrations. Include Replit DB fallback option and env config for hosted Postgres.
+- Auth: JWT + role-based access (Admin, FarmManager, Clerk, Viewer).
+- Notifications: in-app, email (SMTP), and optional WhatsApp/Telegram webhook integration.
+- Tests: Jest for backend logic; some UI tests (Playwright or React Testing Library).
+
+--- Core Features & UX (must implement)
+Frontend pages & components:
+- Dashboard: KPIs (total eggs sold this week/month, revenue, feed remaining kg, current profit, low-stock count, recent alerts, top expenses).
+- Sales / Outgoing management: date-by-date sales entry (date, flock/location, qty eggs, price per egg/tray, buyer, payment method, notes). Bulk import via CSV.
+- Feed Inventory: record feed purchases (supplier, kg received, unit cost, batch no., expiry date), record daily feed consumption (kg) by flock, current feed kg balance.
+- Expenses: create expense entries (type, amount, date, notes) and tag to a flock or general cost center.
+- Profit & Loss: period selector (weekly/monthly), breakdown by revenue streams and cost categories, per-flock and farm-level views.
+- Reports UI: schedule/generate weekly and monthly PDF/CSV reports; filters by flock, location, date range.
+- Alerts center: list alerts, acknowledge/snooze, quick-action buttons (create PO, view item, contact supplier).
+- Settings: reorder thresholds, lead times per supplier, currency, farm locations, roles & users.
+
+Backend & API
+- RESTful API (or GraphQL) with documented endpoints and examples:
+  - POST /sales, GET /sales?start=&end=&flock=
+  - POST /feed_purchases, GET /feed_balance
+  - POST /feed_consumption, GET /feed_consumption?date=
+  - POST /expenses, GET /pnl?start=&end=
+  - GET /reports/weekly?start=YYYY-MM-DD, GET /reports/monthly?month=YYYY-MM
+  - GET /alerts, POST /alerts/acknowledge
+- Use DB transactions when updating feed and eggs to guarantee consistency.
+- Implement paginated endpoints and search.
+
+Data model (core tables — include migrations)
+- users: id, email, name, role, password_hash, created_at, updated_at
+- farms: id, name, location, contact
+- flocks: id, farm_id, name, bird_count, start_date, breed, notes
+- feed_types: id, name, unit (kg), reorder_point_kg, safety_stock_kg, supplier_id, cost_per_kg
+- feed_purchases: id, feed_type_id, kg_received, unit_cost, batch_number, expiry_date, supplier_id, received_at
+- feed_consumption: id, feed_type_id, flock_id, date, kg_consumed, user_id, notes
+- eggs_daily: id, flock_id, date, eggs_produced, eggs_sold_qty, eggs_in_stock (computed), created_at
+- sales: id, date, flock_id, qty_eggs, price_per_egg, buyer_name, total_amount, payment_status, created_at
+- expenses: id, farm_id, date, category, amount, notes
+- alerts: id, farm_id, type, message, severity, related_id, acknowledged_by, acknowledged_at, created_at
+- suppliers: id, name, lead_time_days, contact_email, phone
+- stock_movements (optional): id, item_type (feed|egg), item_id, qty, movement_type (in|out), reference, created_at
+
+AI Alert Behavior (implementation details)
+- Reorder rule engine for feed:
+  - Calculate avg_daily_consumption_kg per feed_type = EMA of last N days (configurable) or simple avg fallback.
+  - Projected_days_left = current_feed_kg / avg_daily_consumption_kg.
+  - Trigger low-feed alert if current_feed_kg <= reorder_point_kg OR projected_days_left <= supplier_lead_time_days + safety_buffer.
+  - Suggested reorder_kg = max( (lead_time_days + safety_buffer) * avg_daily_consumption_kg - current_feed_kg, minimum_order_qty )
+- Production anomaly detection:
+  - Flag a drop in eggs_produced > X% vs. the 7-day EMA → create alert (possible disease/environment issue).
+- Profit suggestions:
+  - Provide suggested price adjustments if cost_per_egg (including feed & expenses) changes meaningfully.
+- ML components are optional lightweight heuristics (EMA smoothing); provide toggle to disable ML and use simple averages.
+
+Extra recommended features (optional but useful)
+- Multi-location / warehouse support for feed and egg storage.
+- Batch & expiry tracking for feed; FIFO consumption tracking.
+- Barcode/QR support for feed bags and egg crate tracking (optional).
+- Purchase Order generator from alerts (auto-fill supplier, qty, expected cost).
+- Basic forecasting chart: 4-week demand & feed usage forecast; time-to-stockout estimate.
+- Offline-first mobile-friendly inputs for farmers with intermittent connectivity; sync when online.
+- Role-based dashboards and exportable audit logs for regulators or buyers.
+- CSV import/export utilities for historical data.
+- Backup & restore utilities and scheduled DB dump.
+
+Deliverables & acceptance criteria
+- Production-ready repo with README, environment variables, seed data mapping to "[Poultry Farm Data]", migrations, and a single command to start dev server.
+- Seed data: at least 3 flocks, 3 feed types, 2 suppliers, 60 days of eggs production, sample sales and feed consumption so reports and alerts are demonstrable.
+- Automated tests covering:
+  - stock consistency when creating feed purchase & consumption
+  - sales reducing eggs_in_stock and updating revenue
+  - low-feed alert triggers under threshold conditions
+  - profit calculation example
+- API documentation (OpenAPI / Postman collection) and deployment steps for Replit.
+- Example weekly & monthly report exports (CSV & sample PDF) generated from seed data.
+
+Security & performance
+- Input validation & rate limiting for API.
+- Use DB indexes on date fields, flock_id, and feed_type_id for fast report queries.
+- Sensitive credentials stored in env vars.
+- Protect critical endpoints with role-based checks.
+
+Acceptance examples & test cases (provide 3)
+1. Create feed_purchase: +500 kg to feed_type A → feed balance increases by 500 kg. No low-feed alert.
+2. Record daily feed_consumption aggregated for flock → total feed decreases; when balance crosses reorder_point, a low-feed alert is created and a suggested PO is generated.
+3. Create sales entry (date X, qty 300 eggs at price 18 RWF each) → revenue increases, eggs_in_stock decreases, P&L for date range shows correct profit after deducting proportional feed & expense.
+
+UX polish and notes
+- Clean modern UI (Tailwind or Material), large readable inputs for data-entry, date picker for daily entries, and clear validation messages.
+- Make default reports in local currency and include an export button on each report.
+- If dataset "[Poultry Farm Data]" contains custom columns, map them to the schema above; include a CSV-mapping tool in the app during initial import.
+
+Priority order (what to build first)
+1. Core data model + migrations, seed data.
+2. Feed purchase/consumption, feed balance calculation, sales entry.
+3. Low-feed AI alert engine + alerts center.
+4. Weekly/monthly reports and profit calculation.
+5. Tests, docs, and deployment.
+
+Deliver everything in a single Git repository with clear commits, README, and a demo seed that demonstrates alerts, reports, and profit calculations. If any design decision about "[Poultry Farm Data]" is ambiguous, prefer data integrity, traceability, and audit logs.
+
+End of prompt.
