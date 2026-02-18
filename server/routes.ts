@@ -1,16 +1,375 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
+import { api, errorSchemas } from "@shared/routes";
+import { z } from "zod";
+import { setupAuth } from "./auth";
+import passport from "passport";
+import OpenAI from "openai";
+
+// Initialize OpenAI for Alert Logic
+const openai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+});
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Setup Auth
+  const { hashPassword } = setupAuth(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // === AUTH ROUTES ===
+  app.post(api.auth.login.path, passport.authenticate('local'), (req, res) => {
+    res.json(req.user);
+  });
+
+  app.post(api.auth.logout.path, (req, res) => {
+    req.logout((err) => {
+      if (err) return res.status(500).json({ message: "Logout failed" });
+      res.json({ message: "Logged out" });
+    });
+  });
+
+  app.get(api.auth.me.path, (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Not authenticated" });
+    res.json(req.user);
+  });
+
+  // Middleware to protect API routes
+  const requireAuth = (req: any, res: any, next: any) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+    next();
+  };
+
+  // === FARMS ===
+  app.get(api.farms.list.path, requireAuth, async (req, res) => {
+    const farms = await storage.getFarms();
+    res.json(farms);
+  });
+
+  app.post(api.farms.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.farms.create.input.parse(req.body);
+      const farm = await storage.createFarm(input);
+      res.status(201).json(farm);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  // === FLOCKS ===
+  app.get(api.flocks.list.path, requireAuth, async (req, res) => {
+    const flocks = await storage.getFlocks();
+    res.json(flocks);
+  });
+
+  app.get(api.flocks.get.path, requireAuth, async (req, res) => {
+    const flock = await storage.getFlock(Number(req.params.id));
+    if (!flock) return res.status(404).json({ message: "Flock not found" });
+    res.json(flock);
+  });
+
+  app.post(api.flocks.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.flocks.create.input.parse(req.body);
+      const flock = await storage.createFlock(input);
+      res.status(201).json(flock);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.put(api.flocks.update.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.flocks.update.input.parse(req.body);
+      const flock = await storage.updateFlock(Number(req.params.id), input);
+      res.json(flock);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  // === FEED ===
+  app.get(api.feed.types.list.path, requireAuth, async (req, res) => {
+    const types = await storage.getFeedTypes();
+    res.json(types);
+  });
+
+  app.post(api.feed.types.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.feed.types.create.input.parse(req.body);
+      const type = await storage.createFeedType(input);
+      res.status(201).json(type);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.get(api.feed.purchases.list.path, requireAuth, async (req, res) => {
+    const purchases = await storage.getFeedPurchases();
+    res.json(purchases);
+  });
+
+  app.post(api.feed.purchases.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.feed.purchases.create.input.parse(req.body);
+      const purchase = await storage.createFeedPurchase(input);
+      await checkAlerts(); // Check stock after purchase
+      res.status(201).json(purchase);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.get(api.feed.consumption.list.path, requireAuth, async (req, res) => {
+    const consumption = await storage.getFeedConsumption();
+    res.json(consumption);
+  });
+
+  app.post(api.feed.consumption.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.feed.consumption.create.input.parse(req.body);
+      const consumption = await storage.createFeedConsumption(input);
+      await checkAlerts(); // Check stock after consumption
+      res.status(201).json(consumption);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  // === EGGS ===
+  app.get(api.eggs.list.path, requireAuth, async (req, res) => {
+    const production = await storage.getEggProduction();
+    res.json(production);
+  });
+
+  app.post(api.eggs.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.eggs.create.input.parse(req.body);
+      const production = await storage.createEggProduction(input);
+      // Could check for production drop here
+      await checkAlerts();
+      res.status(201).json(production);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  // === SALES ===
+  app.get(api.sales.list.path, requireAuth, async (req, res) => {
+    const sales = await storage.getSales();
+    res.json(sales);
+  });
+
+  app.post(api.sales.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.sales.create.input.parse(req.body);
+      const sale = await storage.createSale(input);
+      res.status(201).json(sale);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  // === EXPENSES ===
+  app.get(api.expenses.list.path, requireAuth, async (req, res) => {
+    const expenses = await storage.getExpenses();
+    res.json(expenses);
+  });
+
+  app.post(api.expenses.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.expenses.create.input.parse(req.body);
+      const expense = await storage.createExpense(input);
+      res.status(201).json(expense);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  // === ALERTS ===
+  app.get(api.alerts.list.path, requireAuth, async (req, res) => {
+    const alerts = await storage.getAlerts();
+    res.json(alerts);
+  });
+
+  app.patch(api.alerts.markRead.path, requireAuth, async (req, res) => {
+    const alert = await storage.markAlertRead(Number(req.params.id));
+    res.json(alert);
+  });
+
+  app.post(api.alerts.triggerCheck.path, requireAuth, async (req, res) => {
+    await checkAlerts();
+    res.json({ message: "Alert check triggered" });
+  });
+
+  // === REPORTS ===
+  app.get(api.reports.dashboard.path, requireAuth, async (req, res) => {
+    const totalBirds = await storage.getTotalBirds();
+    const eggProductionToday = await storage.getEggProductionToday();
+    const recentSales = await storage.getRecentSales();
+    const lowStockAlerts = await storage.getUnreadAlertsCount();
+    
+    // Detailed feed stock
+    const feedTypes = await storage.getFeedTypes();
+    const feedStock = await Promise.all(feedTypes.map(async (type) => ({
+      name: type.name,
+      quantity: await storage.getFeedStock(type.id),
+      reorderPoint: type.reorderPoint
+    })));
+
+    res.json({
+      totalBirds,
+      eggProductionToday,
+      feedStock,
+      recentSales,
+      lowStockAlerts
+    });
+  });
+
+  // === SEED DATABASE & ALERT CHECKER ===
+  await seedDatabase(hashPassword);
+  
+  // Initial Alert Check
+  checkAlerts().catch(console.error);
 
   return httpServer;
+}
+
+// === ALERT LOGIC ===
+async function checkAlerts() {
+  console.log("Checking alerts...");
+  try {
+    const feedTypes = await storage.getFeedTypes();
+    for (const type of feedTypes) {
+      const stock = await storage.getFeedStock(type.id);
+      if (stock <= type.reorderPoint) {
+        const message = `Low stock for ${type.name}: ${stock}kg remaining (Reorder point: ${type.reorderPoint}kg)`;
+        const existing = await storage.getExistingAlert('low_feed', message);
+        if (!existing) {
+          await storage.createAlert({
+            type: 'low_feed',
+            message: message,
+            severity: 'high',
+            isRead: false
+          });
+          console.log("Alert created:", message);
+        }
+      }
+    }
+    
+    // Future: Production drop logic using OpenAI
+    // const production = await storage.getEggProduction();
+    // Use openai to analyze trend...
+  } catch (error) {
+    console.error("Error checking alerts:", error);
+  }
+}
+
+// === SEEDING ===
+async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
+  const users = await storage.getUserByUsername("admin");
+  if (!users) {
+    console.log("Seeding database...");
+    
+    // User
+    const hashed = await hashPassword("admin123");
+    await storage.createUser({
+      username: "admin",
+      password: hashed,
+      role: "admin",
+      name: "Farm Admin"
+    });
+
+    // Farm
+    const farm = await storage.createFarm({
+      name: "Sunny Poultry Farm",
+      location: "Replit Valley"
+    });
+
+    // Flocks
+    const flock1 = await storage.createFlock({
+      farmId: farm.id,
+      name: "Layer House A",
+      birdCount: 1000,
+      breed: "Leghorn",
+      startDate: "2025-01-01"
+    });
+    
+    const flock2 = await storage.createFlock({
+      farmId: farm.id,
+      name: "Layer House B",
+      birdCount: 1200,
+      breed: "Rhode Island Red",
+      startDate: "2025-02-01"
+    });
+
+    // Feed Types
+    const feedA = await storage.createFeedType({
+      name: "Layer Mash Phase 1",
+      reorderPoint: 500, // kg
+      costPerUnit: "450", // currency
+      leadTimeDays: 2
+    });
+
+    const feedB = await storage.createFeedType({
+      name: "Layer Mash Phase 2",
+      reorderPoint: 400,
+      costPerUnit: "440",
+      leadTimeDays: 2
+    });
+
+    // Initial Stock (Purchases)
+    await storage.createFeedPurchase({
+      feedTypeId: feedA.id,
+      quantity: 2000,
+      cost: "900000",
+      supplier: "AgroFeed Ltd",
+      date: "2025-02-15"
+    });
+
+    await storage.createFeedPurchase({
+      feedTypeId: feedB.id,
+      quantity: 1000,
+      cost: "440000",
+      supplier: "AgroFeed Ltd",
+      date: "2025-02-15"
+    });
+
+    // Some Consumption
+    await storage.createFeedConsumption({
+      flockId: flock1.id,
+      feedTypeId: feedA.id,
+      quantity: 110,
+      date: "2025-02-16"
+    });
+
+    // Egg Production
+    await storage.createEggProduction({
+      flockId: flock1.id,
+      quantity: 950,
+      damaged: 5,
+      date: "2025-02-16"
+    });
+
+    await storage.createEggProduction({
+      flockId: flock2.id,
+      quantity: 1100,
+      damaged: 10,
+      date: "2025-02-16"
+    });
+
+    console.log("Database seeded successfully.");
+  }
 }
