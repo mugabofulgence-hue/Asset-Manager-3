@@ -12,6 +12,7 @@ import { insertEggProductionSchema } from "@shared/schema";
 import { Plus, Egg } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { z } from "zod";
 
 export default function EggsPage() {
   const { data: production } = useEggProduction();

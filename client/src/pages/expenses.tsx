@@ -12,6 +12,7 @@ import { insertExpenseSchema } from "@shared/schema";
 import { Plus, Receipt } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { z } from "zod";
 
 export default function ExpensesPage() {
   const { data: expenses } = useExpenses();

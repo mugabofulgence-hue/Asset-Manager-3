@@ -13,6 +13,7 @@ import { Plus, BadgeDollarSign } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
+import { z } from "zod";
 
 export default function SalesPage() {
   const { data: sales } = useSales();
