@@ -44,6 +44,7 @@ export const feedTypes = pgTable("feed_types", {
 export const feedPurchases = pgTable("feed_purchases", {
   id: serial("id").primaryKey(),
   feedTypeId: integer("feed_type_id").references(() => feedTypes.id).notNull(),
+  feedName: text("feed_name"), // e.g., Brand X Broiler
   quantity: numeric("quantity").notNull(), // in kg/bags
   unitPrice: numeric("unit_price").notNull(),
   totalCost: numeric("total_cost").notNull(),

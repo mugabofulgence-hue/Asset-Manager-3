@@ -374,22 +374,28 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
     // Initial Stock (Purchases)
     await storage.createFeedPurchase({
       feedTypeId: feedA.id,
+      feedName: "AgroMash Starter",
       quantity: "2000",
       unitPrice: "450",
       totalCost: "900000",
       supplier: "AgroFeed Ltd",
       date: "2025-02-15",
-      status: "received"
+      status: "approved",
+      batchNo: "B-001",
+      storageLocation: "Silo A"
     });
 
     await storage.createFeedPurchase({
       feedTypeId: feedB.id,
+      feedName: "AgroMash Layer",
       quantity: "1000",
       unitPrice: "440",
       totalCost: "440000",
       supplier: "AgroFeed Ltd",
       date: "2025-02-15",
-      status: "received"
+      status: "approved",
+      batchNo: "B-002",
+      storageLocation: "Silo B"
     });
 
     // Some Consumption

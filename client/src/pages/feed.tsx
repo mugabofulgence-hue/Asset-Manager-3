@@ -1,4 +1,4 @@
-import { useFeedTypes, useCreateFeedType, useFeedPurchases, useCreateFeedPurchase } from "@/hooks/use-farm-data";
+import { useFeedTypes, useCreateFeedType, useFeedPurchases, useCreateFeedPurchase, useUpdateFeedPurchase, useDeleteFeedPurchase, useApproveFeedPurchase } from "@/hooks/use-farm-data";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -6,24 +6,35 @@ import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertFeedTypeSchema, insertFeedPurchaseSchema } from "@shared/schema";
-import { Plus, Wheat, ShoppingCart } from "lucide-react";
+import { insertFeedTypeSchema, insertFeedPurchaseSchema, type FeedPurchase } from "@shared/schema";
+import { Plus, Wheat, ShoppingCart, Edit2, Trash2, CheckCircle, XCircle } from "lucide-react";
 import { z } from "zod";
 import { format } from "date-fns";
+import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 
 export default function FeedPage() {
   const { data: feedTypes } = useFeedTypes();
   const { data: purchases } = useFeedPurchases();
   const createType = useCreateFeedType();
   const createPurchase = useCreateFeedPurchase();
+  const updatePurchase = useUpdateFeedPurchase();
+  const deletePurchase = useDeleteFeedPurchase();
+  const approvePurchase = useApproveFeedPurchase();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
+  const [editingPurchase, setEditingPurchase] = useState<FeedPurchase | null>(null);
 
   // --- Type Form ---
   const typeForm = useForm({
     resolver: zodResolver(insertFeedTypeSchema.extend({
       reorderPoint: z.coerce.number(),
-      costPerUnit: z.coerce.string(), // numeric handles strings
+      costPerUnit: z.coerce.string(),
       leadTimeDays: z.coerce.number().optional(),
     })),
     defaultValues: {
@@ -31,26 +42,102 @@ export default function FeedPage() {
       unit: "kg",
       reorderPoint: 100,
       costPerUnit: "0",
-      leadTimeDays: 3
+      leadTimeDays: 3,
+      category: "Layer",
     }
   });
 
   // --- Purchase Form ---
-  const purchaseForm = useForm({
-    resolver: zodResolver(insertFeedPurchaseSchema.extend({
-      feedTypeId: z.coerce.number(),
-      quantity: z.coerce.number(),
-      cost: z.coerce.string(),
-      date: z.string().transform(str => new Date(str).toISOString().split('T')[0]),
-    })),
+  const purchaseFormSchema = insertFeedPurchaseSchema.extend({
+    feedTypeId: z.coerce.number(),
+    quantity: z.coerce.string(),
+    unitPrice: z.coerce.string(),
+    totalCost: z.coerce.string(),
+    date: z.string().transform(str => new Date(str).toISOString().split('T')[0]).or(z.date()),
+    expiryDate: z.preprocess((arg) => {
+      if (typeof arg === "string" && arg === "") return null;
+      return arg;
+    }, z.string().transform(str => str ? new Date(str).toISOString().split('T')[0] : null).nullable().or(z.date().nullable())),
+  });
+
+  const purchaseForm = useForm<z.infer<typeof purchaseFormSchema>>({
+    resolver: zodResolver(purchaseFormSchema),
     defaultValues: {
-      feedTypeId: undefined,
-      quantity: 0,
-      cost: "0",
+      feedTypeId: 0,
+      feedName: "",
+      quantity: "0",
+      unitPrice: "0",
+      totalCost: "0",
       supplier: "",
       date: new Date().toISOString().split('T')[0],
+      batchNo: "",
+      expiryDate: null,
+      storageLocation: "",
     }
   });
+
+  const quantity = purchaseForm.watch("quantity");
+  const unitPrice = purchaseForm.watch("unitPrice");
+
+  useEffect(() => {
+    const q = parseFloat(quantity) || 0;
+    const u = parseFloat(unitPrice) || 0;
+    purchaseForm.setValue("totalCost", (q * u).toFixed(2));
+  }, [quantity, unitPrice, purchaseForm]);
+
+  const onPurchaseSubmit = (data: any) => {
+    if (editingPurchase) {
+      updatePurchase.mutate({ id: editingPurchase.id, data }, {
+        onSuccess: () => {
+          setPurchaseDialogOpen(false);
+          setEditingPurchase(null);
+          purchaseForm.reset();
+          toast({ title: "Purchase updated" });
+        }
+      });
+    } else {
+      createPurchase.mutate(data, {
+        onSuccess: () => {
+          setPurchaseDialogOpen(false);
+          purchaseForm.reset();
+          toast({ title: "Purchase recorded" });
+        }
+      });
+    }
+  };
+
+  const handleEditPurchase = (purchase: FeedPurchase) => {
+    setEditingPurchase(purchase);
+    purchaseForm.reset({
+      feedTypeId: purchase.feedTypeId,
+      feedName: purchase.feedName || "",
+      quantity: purchase.quantity,
+      unitPrice: purchase.unitPrice,
+      totalCost: purchase.totalCost,
+      supplier: purchase.supplier || "",
+      date: purchase.date ? new Date(purchase.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+      batchNo: purchase.batchNo || "",
+      expiryDate: purchase.expiryDate ? new Date(purchase.expiryDate).toISOString().split('T')[0] : null,
+      storageLocation: purchase.storageLocation || "",
+    });
+    setPurchaseDialogOpen(true);
+  };
+
+  const handleDeletePurchase = (id: number) => {
+    if (confirm("Delete this purchase?")) {
+      deletePurchase.mutate(id, {
+        onSuccess: () => toast({ title: "Purchase deleted" })
+      });
+    }
+  };
+
+  const handleApprovePurchase = (id: number, status: string) => {
+    approvePurchase.mutate({ id, status }, {
+      onSuccess: () => toast({ title: `Purchase ${status}` })
+    });
+  };
+
+  const isAdminOrManager = user?.role === 'admin' || user?.role === 'manager';
 
   return (
     <div className="space-y-8">
@@ -90,6 +177,29 @@ export default function FeedPage() {
                         </FormItem>
                       )}
                     />
+                    <FormField
+                      control={typeForm.control}
+                      name="category"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Category</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select category" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="Starter">Starter</SelectItem>
+                              <SelectItem value="Grower">Grower</SelectItem>
+                              <SelectItem value="Layer">Layer</SelectItem>
+                              <SelectItem value="Ingredient">Ingredient</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                     <div className="grid grid-cols-2 gap-4">
                       <FormField
                         control={typeForm.control}
@@ -125,7 +235,10 @@ export default function FeedPage() {
             {feedTypes?.map(type => (
               <Card key={type.id} className="border-l-4 border-l-primary shadow-sm hover:shadow-md transition-shadow">
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-lg font-bold">{type.name}</CardTitle>
+                  <div className="space-y-1">
+                    <CardTitle className="text-lg font-bold">{type.name}</CardTitle>
+                    <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{type.category}</p>
+                  </div>
                   <Wheat className="w-5 h-5 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
@@ -147,84 +260,158 @@ export default function FeedPage() {
 
         <TabsContent value="purchases" className="space-y-6">
           <div className="flex justify-end">
-            <Dialog>
+            <Dialog open={purchaseDialogOpen} onOpenChange={(open) => {
+              setPurchaseDialogOpen(open);
+              if (!open) {
+                setEditingPurchase(null);
+                purchaseForm.reset();
+              }
+            }}>
               <DialogTrigger asChild>
                 <Button className="shadow-md">
-                  <ShoppingCart className="w-4 h-4 mr-2" /> Log Purchase
+                  <Plus className="w-4 h-4 mr-2" /> Log Purchase
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="max-w-2xl">
                 <DialogHeader>
-                  <DialogTitle>Log Feed Purchase</DialogTitle>
+                  <DialogTitle>{editingPurchase ? "Edit Feed Purchase" : "Log Feed Purchase"}</DialogTitle>
                 </DialogHeader>
                 <Form {...purchaseForm}>
-                  <form onSubmit={purchaseForm.handleSubmit((d) => createPurchase.mutate(d as any))} className="space-y-4">
-                    <FormField
-                      control={purchaseForm.control}
-                      name="feedTypeId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Feed Type</FormLabel>
-                          <select 
-                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                            {...field}
-                            value={field.value || ''}
-                            onChange={e => field.onChange(Number(e.target.value))}
-                          >
-                            <option value="">Select feed type...</option>
-                            {feedTypes?.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                          </select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                  <form onSubmit={purchaseForm.handleSubmit(onPurchaseSubmit)} className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                       <FormField
                         control={purchaseForm.control}
-                        name="quantity"
+                        name="date"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Quantity</FormLabel>
-                            <FormControl><Input type="number" {...field} /></FormControl>
+                            <FormLabel>Entry Date</FormLabel>
+                            <FormControl><Input type="date" {...field} value={field.value as string} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
                       <FormField
                         control={purchaseForm.control}
-                        name="cost"
+                        name="supplier"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Total Cost</FormLabel>
-                            <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                            <FormLabel>Supplier</FormLabel>
+                            <FormControl><Input placeholder="Supplier name" {...field} value={field.value || ''} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
                     </div>
-                    <FormField
-                      control={purchaseForm.control}
-                      name="supplier"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Supplier</FormLabel>
-                          <FormControl><Input {...field} value={field.value || ''} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                     <FormField
-                      control={purchaseForm.control}
-                      name="date"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Date</FormLabel>
-                          <FormControl><Input type="date" {...field} value={field.value as string} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button type="submit" className="w-full" disabled={createPurchase.isPending}>Record Purchase</Button>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={purchaseForm.control}
+                        name="feedTypeId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Feed Type (Category)</FormLabel>
+                            <Select onValueChange={(v) => field.onChange(Number(v))} value={field.value ? field.value.toString() : ""}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select type" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {feedTypes?.map(t => <SelectItem key={t.id} value={t.id.toString()}>{t.category} - {t.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={purchaseForm.control}
+                        name="feedName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Feed Name (Brand/Description)</FormLabel>
+                            <FormControl><Input placeholder="e.g. Brand X Broiler" {...field} value={field.value || ''} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <FormField
+                        control={purchaseForm.control}
+                        name="quantity"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Quantity (kg/bags)</FormLabel>
+                            <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={purchaseForm.control}
+                        name="unitPrice"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Unit Price</FormLabel>
+                            <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={purchaseForm.control}
+                        name="totalCost"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Total Cost (Calculated)</FormLabel>
+                            <FormControl><Input type="number" step="0.01" {...field} readOnly /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <FormField
+                        control={purchaseForm.control}
+                        name="batchNo"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Batch No.</FormLabel>
+                            <FormControl><Input placeholder="Batch ID" {...field} value={field.value || ''} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={purchaseForm.control}
+                        name="expiryDate"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Expiry Date</FormLabel>
+                            <FormControl><Input type="date" {...field} value={(field.value as string) || ''} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={purchaseForm.control}
+                        name="storageLocation"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Storage Location</FormLabel>
+                            <FormControl><Input placeholder="e.g. Silo A" {...field} value={field.value || ''} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <Button type="submit" className="w-full" disabled={createPurchase.isPending || updatePurchase.isPending}>
+                      {editingPurchase ? "Update Purchase" : "Record Purchase"}
+                    </Button>
                   </form>
                 </Form>
               </DialogContent>
@@ -240,41 +427,60 @@ export default function FeedPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
-                    <TableHead>Feed Type</TableHead>
+                    <TableHead>Feed Type/Name</TableHead>
                     <TableHead>Supplier</TableHead>
                     <TableHead className="text-right">Quantity</TableHead>
+                    <TableHead className="text-right">Unit Price</TableHead>
                     <TableHead className="text-right">Total Cost</TableHead>
-                    <TableHead className="text-right">Balance</TableHead>
+                    <TableHead className="text-right">Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {purchases?.map((purchase, index) => {
+                  {purchases?.map((purchase) => {
                     const type = feedTypes?.find(t => t.id === purchase.feedTypeId);
-                    // Calculate running balance (this assumes purchases is sorted by date desc)
-                    // For a true balance, we'd need to calculate it from the start, 
-                    // but usually "Balance" in a purchase history refers to the quantity bought.
-                    // However, if the user means "Stock Balance" after this purchase, 
-                    // that's more complex without full consumption history interleaved.
-                    // Given "without any change", I will interpret "Balance" as the quantity 
-                    // and "Total" as the cost, adding those columns as requested.
                     return (
                       <TableRow key={purchase.id}>
                         <TableCell>{format(new Date(purchase.date), 'MMM d, yyyy')}</TableCell>
-                        <TableCell className="font-medium">{type?.name || 'Unknown'}</TableCell>
+                        <TableCell>
+                          <div className="font-medium">{type?.name || 'Unknown'}</div>
+                          <div className="text-xs text-muted-foreground">{purchase.feedName || '-'}</div>
+                        </TableCell>
                         <TableCell>{purchase.supplier || '-'}</TableCell>
-                        <TableCell className="text-right">{purchase.quantity} {type?.unit}</TableCell>
-                        <TableCell className="text-right">${purchase.cost}</TableCell>
-                        <TableCell className="text-right">{purchase.quantity} {type?.unit}</TableCell>
+                        <TableCell className="text-right font-bold">{purchase.quantity} {type?.unit}</TableCell>
+                        <TableCell className="text-right">${purchase.unitPrice}</TableCell>
+                        <TableCell className="text-right font-bold">${purchase.totalCost}</TableCell>
+                        <TableCell className="text-right">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold ${
+                            purchase.status === 'approved' ? 'bg-green-100 text-green-700' : 
+                            purchase.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                          }`}>
+                            {purchase.status}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            {isAdminOrManager && purchase.status === 'pending' && (
+                              <>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={() => handleApprovePurchase(purchase.id, 'approved')}>
+                                  <CheckCircle className="w-4 h-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-600" onClick={() => handleApprovePurchase(purchase.id, 'rejected')}>
+                                  <XCircle className="w-4 h-4" />
+                                </Button>
+                              </>
+                            )}
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditPurchase(purchase)}>
+                              <Edit2 className="w-4 h-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDeletePurchase(purchase.id)}>
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
                       </TableRow>
                     );
                   })}
-                  {!purchases?.length && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
-                        No purchases recorded yet.
-                      </TableCell>
-                    </TableRow>
-                  )}
                 </TableBody>
               </Table>
             </CardContent>

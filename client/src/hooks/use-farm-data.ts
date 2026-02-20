@@ -89,6 +89,92 @@ export function useCreateFeedPurchase() {
   });
 }
 
+export function useUpdateFeedPurchase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertFeedPurchase> }) => {
+      const res = await fetch(`/api/feed/purchases/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update purchase");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.purchases.list.path] }),
+  });
+}
+
+export function useDeleteFeedPurchase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/feed/purchases/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete purchase");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.purchases.list.path] }),
+  });
+}
+
+export function useApproveFeedPurchase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      const res = await fetch(`/api/feed/purchases/${id}/approve`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error("Failed to approve purchase");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.purchases.list.path] }),
+  });
+}
+
+export function useUpdateFlock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertFlock> }) => {
+      const res = await fetch(buildUrl(api.flocks.update.path, { id }), {
+        method: api.flocks.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update flock");
+      return api.flocks.update.responses[200].parse(await res.json());
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
+  });
+}
+
+export function useDeleteFlock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/flocks/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete flock");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
+  });
+}
+
+export function useApproveFlock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      const res = await fetch(`/api/flocks/${id}/approve`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error("Failed to approve flock");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
+  });
+}
+
 export function useFeedConsumption() {
   return useQuery({
     queryKey: [api.feed.consumption.list.path],
