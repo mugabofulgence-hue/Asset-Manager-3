@@ -27,6 +27,8 @@ export const flocks = pgTable("flocks", {
   birdCount: integer("bird_count").notNull().default(0),
   breed: text("breed"),
   startDate: date("start_date"), // YYYY-MM-DD
+  status: text("status").notNull().default("pending"), // pending, approved, rejected
+  approvedBy: integer("approved_by").references(() => users.id),
 });
 
 export const feedTypes = pgTable("feed_types", {
@@ -36,15 +38,22 @@ export const feedTypes = pgTable("feed_types", {
   reorderPoint: integer("reorder_point").notNull().default(100),
   costPerUnit: numeric("cost_per_unit").notNull().default("0"),
   leadTimeDays: integer("lead_time_days").default(3),
+  category: text("category"), // Starter, Grower, Layer, Ingredient
 });
 
 export const feedPurchases = pgTable("feed_purchases", {
   id: serial("id").primaryKey(),
   feedTypeId: integer("feed_type_id").references(() => feedTypes.id).notNull(),
-  quantity: integer("quantity").notNull(), // in kg
-  cost: numeric("cost").notNull(),
+  quantity: numeric("quantity").notNull(), // in kg/bags
+  unitPrice: numeric("unit_price").notNull(),
+  totalCost: numeric("total_cost").notNull(),
   supplier: text("supplier"),
   date: date("date").notNull(),
+  batchNo: text("batch_no"),
+  expiryDate: date("expiry_date"),
+  storageLocation: text("storage_location"),
+  status: text("status").notNull().default("pending"), // pending, approved, rejected
+  approvedBy: integer("approved_by").references(() => users.id),
 });
 
 export const feedConsumption = pgTable("feed_consumption", {

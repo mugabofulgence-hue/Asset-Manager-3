@@ -94,6 +94,22 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/flocks/:id", requireAuth, async (req, res) => {
+    await storage.deleteFlock(Number(req.params.id));
+    res.sendStatus(204);
+  });
+
+  app.patch("/api/flocks/:id/approve", requireAuth, async (req, res) => {
+    if (req.user?.role !== 'admin' && req.user?.role !== 'manager') {
+      return res.status(403).json({ message: "Unauthorized to approve" });
+    }
+    const flock = await storage.updateFlock(Number(req.params.id), { 
+      status: req.body.status,
+      approvedBy: req.user.id 
+    } as any);
+    res.json(flock);
+  });
+
   // === FEED ===
   app.get(api.feed.types.list.path, requireAuth, async (req, res) => {
     const types = await storage.getFeedTypes();
@@ -126,6 +142,31 @@ export async function registerRoutes(
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
       else res.status(500).json({ message: "Internal Server Error" });
     }
+  });
+
+  app.put("/api/feed/purchases/:id", requireAuth, async (req, res) => {
+    try {
+      const purchase = await storage.updateFeedPurchase(Number(req.params.id), req.body);
+      res.json(purchase);
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.delete("/api/feed/purchases/:id", requireAuth, async (req, res) => {
+    await storage.deleteFeedPurchase(Number(req.params.id));
+    res.sendStatus(204);
+  });
+
+  app.patch("/api/feed/purchases/:id/approve", requireAuth, async (req, res) => {
+    if (req.user?.role !== 'admin' && req.user?.role !== 'manager') {
+      return res.status(403).json({ message: "Unauthorized to approve" });
+    }
+    const purchase = await storage.updateFeedPurchase(Number(req.params.id), { 
+      status: req.body.status,
+      approvedBy: req.user.id 
+    } as any);
+    res.json(purchase);
   });
 
   app.get(api.feed.consumption.list.path, requireAuth, async (req, res) => {

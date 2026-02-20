@@ -25,12 +25,16 @@ export interface IStorage {
   getFlock(id: number): Promise<Flock | undefined>;
   createFlock(flock: InsertFlock): Promise<Flock>;
   updateFlock(id: number, flock: Partial<InsertFlock>): Promise<Flock>;
+  deleteFlock(id: number): Promise<void>;
 
   // Feed
   getFeedTypes(): Promise<FeedType[]>;
   createFeedType(feedType: InsertFeedType): Promise<FeedType>;
   getFeedPurchases(): Promise<FeedPurchase[]>;
+  getFeedPurchase(id: number): Promise<FeedPurchase | undefined>;
   createFeedPurchase(purchase: InsertFeedPurchase): Promise<FeedPurchase>;
+  updateFeedPurchase(id: number, purchase: Partial<InsertFeedPurchase>): Promise<FeedPurchase>;
+  deleteFeedPurchase(id: number): Promise<void>;
   getFeedConsumption(): Promise<FeedConsumption[]>;
   createFeedConsumption(consumption: InsertFeedConsumption): Promise<FeedConsumption>;
   getFeedStock(feedTypeId: number): Promise<number>;
@@ -105,6 +109,10 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async deleteFlock(id: number): Promise<void> {
+    await db.delete(flocks).where(eq(flocks.id, id));
+  }
+
   async getFeedTypes(): Promise<FeedType[]> {
     return await db.select().from(feedTypes);
   }
@@ -118,9 +126,23 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(feedPurchases).orderBy(desc(feedPurchases.date));
   }
 
+  async getFeedPurchase(id: number): Promise<FeedPurchase | undefined> {
+    const [purchase] = await db.select().from(feedPurchases).where(eq(feedPurchases.id, id));
+    return purchase;
+  }
+
   async createFeedPurchase(purchase: InsertFeedPurchase): Promise<FeedPurchase> {
     const [newPurchase] = await db.insert(feedPurchases).values(purchase).returning();
     return newPurchase;
+  }
+
+  async updateFeedPurchase(id: number, update: Partial<InsertFeedPurchase>): Promise<FeedPurchase> {
+    const [updated] = await db.update(feedPurchases).set(update).where(eq(feedPurchases.id, id)).returning();
+    return updated;
+  }
+
+  async deleteFeedPurchase(id: number): Promise<void> {
+    await db.delete(feedPurchases).where(eq(feedPurchases.id, id));
   }
 
   async getFeedConsumption(): Promise<FeedConsumption[]> {
