@@ -374,18 +374,22 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
     // Initial Stock (Purchases)
     await storage.createFeedPurchase({
       feedTypeId: feedA.id,
-      quantity: 2000,
-      cost: "900000",
+      quantity: "2000",
+      unitPrice: "450",
+      totalCost: "900000",
       supplier: "AgroFeed Ltd",
-      date: "2025-02-15"
+      date: "2025-02-15",
+      status: "received"
     });
 
     await storage.createFeedPurchase({
       feedTypeId: feedB.id,
-      quantity: 1000,
-      cost: "440000",
+      quantity: "1000",
+      unitPrice: "440",
+      totalCost: "440000",
       supplier: "AgroFeed Ltd",
-      date: "2025-02-15"
+      date: "2025-02-15",
+      status: "received"
     });
 
     // Some Consumption
