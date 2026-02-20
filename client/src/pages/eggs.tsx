@@ -21,9 +21,9 @@ export default function EggsPage() {
 
   const form = useForm({
     resolver: zodResolver(insertEggProductionSchema.extend({
-      flockId: (v: any) => Number(v),
-      quantity: (v: any) => Number(v),
-      damaged: (v: any) => Number(v || 0),
+      flockId: z.coerce.number(),
+      quantity: z.coerce.number(),
+      damaged: z.coerce.number().default(0),
     })),
     defaultValues: {
       flockId: 0,

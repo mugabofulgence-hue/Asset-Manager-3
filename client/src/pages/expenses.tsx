@@ -20,7 +20,7 @@ export default function ExpensesPage() {
 
   const form = useForm({
     resolver: zodResolver(insertExpenseSchema.extend({
-      amount: (v: any) => String(v),
+      amount: z.coerce.string(),
     })),
     defaultValues: {
       date: new Date().toISOString().split('T')[0],

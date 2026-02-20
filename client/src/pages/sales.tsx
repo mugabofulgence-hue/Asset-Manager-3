@@ -22,10 +22,10 @@ export default function SalesPage() {
 
   const form = useForm({
     resolver: zodResolver(insertSaleSchema.extend({
-      flockId: (v: any) => v ? Number(v) : null,
-      quantity: (v: any) => Number(v),
-      pricePerUnit: (v: any) => String(v),
-      totalAmount: (v: any) => String(v),
+      flockId: z.coerce.number().nullable(),
+      quantity: z.coerce.number(),
+      pricePerUnit: z.coerce.string(),
+      totalAmount: z.coerce.string(),
     })),
     defaultValues: {
       date: new Date().toISOString().split('T')[0],
