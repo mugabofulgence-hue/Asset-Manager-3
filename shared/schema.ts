@@ -55,6 +55,7 @@ export const feedPurchases = pgTable("feed_purchases", {
   storageLocation: text("storage_location"),
   status: text("status").notNull().default("pending"), // pending, approved, rejected
   approvedBy: integer("approved_by").references(() => users.id),
+  feedType: text("feed_type"), // Starter, Grower, Layer, Ingredient
 });
 
 export const feedConsumption = pgTable("feed_consumption", {

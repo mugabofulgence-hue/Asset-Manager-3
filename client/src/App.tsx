@@ -33,6 +33,10 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   );
 }
 
+import EggsPage from "@/pages/eggs";
+import SalesPage from "@/pages/sales";
+import ExpensesPage from "@/pages/expenses";
+
 function Router() {
   return (
     <Switch>
@@ -48,13 +52,13 @@ function Router() {
         {() => <ProtectedRoute component={FeedPage} />}
       </Route>
       <Route path="/eggs">
-        {() => <ProtectedRoute component={Dashboard} />} {/* Placeholder, reuse Dashboard for now */}
+        {() => <ProtectedRoute component={EggsPage} />}
       </Route>
       <Route path="/sales">
-        {() => <ProtectedRoute component={Dashboard} />} {/* Placeholder */}
+        {() => <ProtectedRoute component={SalesPage} />}
       </Route>
       <Route path="/expenses">
-        {() => <ProtectedRoute component={Dashboard} />} {/* Placeholder */}
+        {() => <ProtectedRoute component={ExpensesPage} />}
       </Route>
       <Route path="/alerts">
         {() => <ProtectedRoute component={AlertsPage} />}

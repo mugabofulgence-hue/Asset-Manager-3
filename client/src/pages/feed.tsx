@@ -50,6 +50,7 @@ export default function FeedPage() {
   // --- Purchase Form ---
   const purchaseFormSchema = insertFeedPurchaseSchema.extend({
     feedTypeId: z.coerce.number(),
+    feedType: z.string().min(1, "Required"),
     quantity: z.coerce.string(),
     unitPrice: z.coerce.string(),
     totalCost: z.coerce.string(),
@@ -65,6 +66,7 @@ export default function FeedPage() {
     defaultValues: {
       feedTypeId: 0,
       feedName: "",
+      feedType: "",
       quantity: "0",
       unitPrice: "0",
       totalCost: "0",
@@ -111,6 +113,7 @@ export default function FeedPage() {
     purchaseForm.reset({
       feedTypeId: purchase.feedTypeId,
       feedName: purchase.feedName || "",
+      feedType: purchase.feedType || "",
       quantity: purchase.quantity,
       unitPrice: purchase.unitPrice,
       totalCost: purchase.totalCost,
@@ -306,18 +309,21 @@ export default function FeedPage() {
                     <div className="grid grid-cols-2 gap-4">
                       <FormField
                         control={purchaseForm.control}
-                        name="feedTypeId"
+                        name="feedType"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Feed Type (Category)</FormLabel>
-                            <Select onValueChange={(v) => field.onChange(Number(v))} value={field.value ? field.value.toString() : ""}>
+                            <FormLabel>Feed Type</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value || ""}>
                               <FormControl>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Select type" />
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                {feedTypes?.map(t => <SelectItem key={t.id} value={t.id.toString()}>{t.category} - {t.name}</SelectItem>)}
+                                <SelectItem value="Starter">Starter</SelectItem>
+                                <SelectItem value="Grower">Grower</SelectItem>
+                                <SelectItem value="Layer">Layer</SelectItem>
+                                <SelectItem value="Ingredient">Ingredient</SelectItem>
                               </SelectContent>
                             </Select>
                             <FormMessage />
