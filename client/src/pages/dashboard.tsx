@@ -82,24 +82,38 @@ export default function Dashboard() {
           className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200"
         />
         <StatCard 
-          title="Eggs Today" 
-          value={stats?.eggProductionToday.toLocaleString()} 
+          title="Total Eggs Produced" 
+          value={stats?.totalEggProduction.toLocaleString()} 
           icon={Egg} 
-          trend="+5.2%"
           className="bg-gradient-to-br from-amber-50 to-amber-100 border-amber-200"
         />
         <StatCard 
-          title="Feed Stock" 
-          value={`${stats?.feedStock.reduce((acc, curr) => acc + curr.quantity, 0).toLocaleString()} kg`}
-          icon={Wheat} 
-          className="bg-gradient-to-br from-emerald-50 to-emerald-100 border-emerald-200"
+          title="Total Sales" 
+          value={`$${stats?.totalSalesAmount.toLocaleString()}`}
+          icon={DollarSign} 
+          className="bg-gradient-to-br from-violet-50 to-violet-100 border-violet-200"
         />
         <StatCard 
-          title="Recent Sales" 
-          value={`$${stats?.recentSales.toLocaleString()}`}
-          icon={DollarSign} 
-          trend="+12%"
-          className="bg-gradient-to-br from-violet-50 to-violet-100 border-violet-200"
+          title="Total Expenses" 
+          value={`$${stats?.totalExpensesAmount.toLocaleString()}`}
+          icon={TrendingUp} 
+          className="bg-gradient-to-br from-rose-50 to-rose-100 border-rose-200"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
+        <StatCard 
+          title="Eggs Today" 
+          value={stats?.eggProductionToday.toLocaleString()} 
+          icon={Activity} 
+          trend="+5.2%"
+          className="bg-muted/50 border-border"
+        />
+        <StatCard 
+          title="Feed Stock" 
+          value={`${stats?.feedStock.reduce((acc: any, curr: any) => acc + curr.quantity, 0).toLocaleString()} kg`}
+          icon={Wheat} 
+          className="bg-muted/50 border-border"
         />
       </div>
 
