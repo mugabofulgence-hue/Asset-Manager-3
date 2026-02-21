@@ -77,25 +77,25 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard 
           title="Total Birds" 
-          value={stats?.totalBirds.toLocaleString()} 
+          value={stats?.totalBirds?.toLocaleString() ?? "0"} 
           icon={Bird} 
           className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200"
         />
         <StatCard 
           title="Total Eggs Produced" 
-          value={stats?.totalEggProduction.toLocaleString()} 
+          value={stats?.totalEggProduction?.toLocaleString() ?? "0"} 
           icon={Egg} 
           className="bg-gradient-to-br from-amber-50 to-amber-100 border-amber-200"
         />
         <StatCard 
           title="Total Sales" 
-          value={`$${stats?.totalSalesAmount.toLocaleString()}`}
+          value={`$${stats?.totalSalesAmount?.toLocaleString() ?? "0"}`}
           icon={DollarSign} 
           className="bg-gradient-to-br from-violet-50 to-violet-100 border-violet-200"
         />
         <StatCard 
           title="Total Expenses" 
-          value={`$${stats?.totalExpensesAmount.toLocaleString()}`}
+          value={`$${stats?.totalExpensesAmount?.toLocaleString() ?? "0"}`}
           icon={TrendingUp} 
           className="bg-gradient-to-br from-rose-50 to-rose-100 border-rose-200"
         />
@@ -104,14 +104,14 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
         <StatCard 
           title="Eggs Today" 
-          value={stats?.eggProductionToday.toLocaleString()} 
+          value={stats?.eggProductionToday?.toLocaleString() ?? "0"} 
           icon={Activity} 
           trend="+5.2%"
           className="bg-muted/50 border-border"
         />
         <StatCard 
           title="Feed Stock" 
-          value={`${stats?.feedStock.reduce((acc: any, curr: any) => acc + curr.quantity, 0).toLocaleString()} kg`}
+          value={`${stats?.feedStock?.reduce((acc: any, curr: any) => acc + curr.quantity, 0)?.toLocaleString() ?? "0"} kg`}
           icon={Wheat} 
           className="bg-muted/50 border-border"
         />
