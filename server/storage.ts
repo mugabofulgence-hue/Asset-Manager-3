@@ -63,6 +63,9 @@ export interface IStorage {
   
   // Stats
   getTotalBirds(): Promise<number>;
+  getTotalEggProduction(): Promise<number>;
+  getTotalSalesAmount(): Promise<number>;
+  getTotalExpensesAmount(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -271,6 +274,21 @@ export class DatabaseStorage implements IStorage {
 
   async getTotalBirds(): Promise<number> {
     const [result] = await db.select({ value: sum(flocks.birdCount) }).from(flocks);
+    return Number(result?.value) || 0;
+  }
+
+  async getTotalEggProduction(): Promise<number> {
+    const [result] = await db.select({ value: sum(eggProduction.quantity) }).from(eggProduction);
+    return Number(result?.value) || 0;
+  }
+
+  async getTotalSalesAmount(): Promise<number> {
+    const [result] = await db.select({ value: sum(sales.totalAmount) }).from(sales);
+    return Number(result?.value) || 0;
+  }
+
+  async getTotalExpensesAmount(): Promise<number> {
+    const [result] = await db.select({ value: sum(expenses.amount) }).from(expenses);
     return Number(result?.value) || 0;
   }
 }

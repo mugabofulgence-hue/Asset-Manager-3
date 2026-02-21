@@ -262,6 +262,11 @@ export async function registerRoutes(
     const recentSales = await storage.getRecentSales();
     const lowStockAlerts = await storage.getUnreadAlertsCount();
     
+    // Total stats
+    const totalEggProduction = await storage.getTotalEggProduction();
+    const totalSalesAmount = await storage.getTotalSalesAmount();
+    const totalExpensesAmount = await storage.getTotalExpensesAmount();
+    
     // Detailed feed stock
     const feedTypes = await storage.getFeedTypes();
     const feedStock = await Promise.all(feedTypes.map(async (type) => ({
@@ -275,7 +280,10 @@ export async function registerRoutes(
       eggProductionToday,
       feedStock,
       recentSales,
-      lowStockAlerts
+      lowStockAlerts,
+      totalEggProduction,
+      totalSalesAmount,
+      totalExpensesAmount
     });
   });
 
