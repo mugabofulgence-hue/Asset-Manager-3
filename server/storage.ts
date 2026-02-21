@@ -2,11 +2,11 @@ import { db } from "./db";
 import { 
   users, farms, flocks, feedTypes, feedPurchases, feedConsumption, 
   eggProduction, sales, expenses, alerts,
-  type InsertUser, type User, type InsertFarm, type Farm, 
-  type InsertFlock, type Flock, type InsertFeedType, type FeedType, 
-  type InsertFeedPurchase, type FeedPurchase, type InsertFeedConsumption, type FeedConsumption,
-  type InsertEggProduction, type EggProduction, type InsertSale, type Sale,
-  type InsertExpense, type Expense, type InsertAlert, type Alert
+  type User, type Farm, type Flock, type FeedType, 
+  type FeedPurchase, type FeedConsumption,
+  type EggProduction, type Sale,
+  type Expense, type Alert,
+  type InsertUser
 } from "@shared/schema";
 import { eq, sum, desc, sql, and, gte, lte } from "drizzle-orm";
 
@@ -18,46 +18,46 @@ export interface IStorage {
 
   // Farm
   getFarms(): Promise<Farm[]>;
-  createFarm(farm: InsertFarm): Promise<Farm>;
+  createFarm(farm: any): Promise<Farm>;
 
   // Flock
   getFlocks(): Promise<Flock[]>;
   getFlock(id: number): Promise<Flock | undefined>;
-  createFlock(flock: InsertFlock): Promise<Flock>;
-  updateFlock(id: number, flock: Partial<InsertFlock>): Promise<Flock>;
+  createFlock(flock: any): Promise<Flock>;
+  updateFlock(id: number, flock: any): Promise<Flock>;
   deleteFlock(id: number): Promise<void>;
 
   // Feed
   getFeedTypes(): Promise<FeedType[]>;
-  createFeedType(feedType: InsertFeedType): Promise<FeedType>;
+  createFeedType(feedType: any): Promise<FeedType>;
   getFeedPurchases(): Promise<FeedPurchase[]>;
   getFeedPurchase(id: number): Promise<FeedPurchase | undefined>;
-  createFeedPurchase(purchase: InsertFeedPurchase): Promise<FeedPurchase>;
-  updateFeedPurchase(id: number, purchase: Partial<InsertFeedPurchase>): Promise<FeedPurchase>;
+  createFeedPurchase(purchase: any): Promise<FeedPurchase>;
+  updateFeedPurchase(id: number, purchase: any): Promise<FeedPurchase>;
   deleteFeedPurchase(id: number): Promise<void>;
   getFeedConsumption(): Promise<FeedConsumption[]>;
-  createFeedConsumption(consumption: InsertFeedConsumption): Promise<FeedConsumption>;
+  createFeedConsumption(consumption: any): Promise<FeedConsumption>;
   getFeedStock(feedTypeId: number): Promise<number>;
 
   // Eggs
   getEggProduction(): Promise<EggProduction[]>;
-  createEggProduction(production: InsertEggProduction): Promise<EggProduction>;
+  createEggProduction(production: any): Promise<EggProduction>;
   getEggStock(flockId?: number): Promise<number>;
   getEggProductionToday(): Promise<number>;
 
   // Sales
   getSales(): Promise<Sale[]>;
   getRecentSales(): Promise<number>;
-  createSale(sale: InsertSale): Promise<Sale>;
+  createSale(sale: any): Promise<Sale>;
 
   // Expenses
   getExpenses(): Promise<Expense[]>;
-  createExpense(expense: InsertExpense): Promise<Expense>;
+  createExpense(expense: any): Promise<Expense>;
 
   // Alerts
   getAlerts(): Promise<Alert[]>;
   getUnreadAlertsCount(): Promise<number>;
-  createAlert(alert: InsertAlert): Promise<Alert>;
+  createAlert(alert: any): Promise<Alert>;
   markAlertRead(id: number): Promise<Alert>;
   getExistingAlert(type: string, message: string): Promise<Alert | undefined>;
   
@@ -88,7 +88,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(farms);
   }
 
-  async createFarm(farm: InsertFarm): Promise<Farm> {
+  async createFarm(farm: any): Promise<Farm> {
     const [newFarm] = await db.insert(farms).values(farm).returning();
     return newFarm;
   }
@@ -102,12 +102,12 @@ export class DatabaseStorage implements IStorage {
     return flock;
   }
 
-  async createFlock(flock: InsertFlock): Promise<Flock> {
+  async createFlock(flock: any): Promise<Flock> {
     const [newFlock] = await db.insert(flocks).values(flock).returning();
     return newFlock;
   }
 
-  async updateFlock(id: number, update: Partial<InsertFlock>): Promise<Flock> {
+  async updateFlock(id: number, update: any): Promise<Flock> {
     const [updated] = await db.update(flocks).set(update).where(eq(flocks.id, id)).returning();
     return updated;
   }
@@ -120,7 +120,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(feedTypes);
   }
 
-  async createFeedType(feedType: InsertFeedType): Promise<FeedType> {
+  async createFeedType(feedType: any): Promise<FeedType> {
     const [newType] = await db.insert(feedTypes).values(feedType).returning();
     return newType;
   }
@@ -134,12 +134,12 @@ export class DatabaseStorage implements IStorage {
     return purchase;
   }
 
-  async createFeedPurchase(purchase: InsertFeedPurchase): Promise<FeedPurchase> {
+  async createFeedPurchase(purchase: any): Promise<FeedPurchase> {
     const [newPurchase] = await db.insert(feedPurchases).values(purchase).returning();
     return newPurchase;
   }
 
-  async updateFeedPurchase(id: number, update: Partial<InsertFeedPurchase>): Promise<FeedPurchase> {
+  async updateFeedPurchase(id: number, update: any): Promise<FeedPurchase> {
     const [updated] = await db.update(feedPurchases).set(update).where(eq(feedPurchases.id, id)).returning();
     return updated;
   }
@@ -152,7 +152,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(feedConsumption).orderBy(desc(feedConsumption.date));
   }
 
-  async createFeedConsumption(consumption: InsertFeedConsumption): Promise<FeedConsumption> {
+  async createFeedConsumption(consumption: any): Promise<FeedConsumption> {
     const [newConsumption] = await db.insert(feedConsumption).values(consumption).returning();
     return newConsumption;
   }
@@ -175,7 +175,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(eggProduction).orderBy(desc(eggProduction.date));
   }
 
-  async createEggProduction(production: InsertEggProduction): Promise<EggProduction> {
+  async createEggProduction(production: any): Promise<EggProduction> {
     const [newProduction] = await db.insert(eggProduction).values(production).returning();
     return newProduction;
   }
@@ -191,11 +191,12 @@ export class DatabaseStorage implements IStorage {
     }
     const [produced] = await productionQuery;
 
-    let salesQuery = db.select({ value: sum(sales.quantity) }).from(sales).where(eq(sales.type, 'eggs'));
-    if (flockId) {
-      salesQuery.where(eq(sales.flockId, flockId));
-    }
-    const [sold] = await salesQuery;
+    const [sold] = await db.select({ value: sum(sales.quantity) })
+      .from(sales)
+      .where(and(
+        eq(sales.type, 'eggs'),
+        flockId ? eq(sales.flockId, flockId) : sql`true`
+      ));
 
     const totalProduced = Number(produced?.value) || 0;
     const totalSold = Number(sold?.value) || 0;
@@ -225,7 +226,7 @@ export class DatabaseStorage implements IStorage {
     return Number(result?.value) || 0;
   }
 
-  async createSale(sale: InsertSale): Promise<Sale> {
+  async createSale(sale: any): Promise<Sale> {
     const [newSale] = await db.insert(sales).values(sale).returning();
     return newSale;
   }
@@ -234,7 +235,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(expenses).orderBy(desc(expenses.date));
   }
 
-  async createExpense(expense: InsertExpense): Promise<Expense> {
+  async createExpense(expense: any): Promise<Expense> {
     const [newExpense] = await db.insert(expenses).values(expense).returning();
     return newExpense;
   }
@@ -250,7 +251,7 @@ export class DatabaseStorage implements IStorage {
     return Number(result?.count) || 0;
   }
 
-  async createAlert(alert: InsertAlert): Promise<Alert> {
+  async createAlert(alert: any): Promise<Alert> {
     const [newAlert] = await db.insert(alerts).values(alert).returning();
     return newAlert;
   }

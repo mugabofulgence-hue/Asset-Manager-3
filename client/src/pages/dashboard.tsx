@@ -31,7 +31,7 @@ function StatCard({ title, value, icon: Icon, trend, className }: any) {
 }
 
 export default function Dashboard() {
-  const { data: stats, isLoading } = useDashboardStats();
+  const { data: stats, isLoading } = useDashboardStats() as { data: any, isLoading: boolean };
   const { data: alerts } = useAlerts();
 
   if (isLoading) {

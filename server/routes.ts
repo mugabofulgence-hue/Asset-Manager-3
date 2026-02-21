@@ -100,12 +100,12 @@ export async function registerRoutes(
   });
 
   app.patch("/api/flocks/:id/approve", requireAuth, async (req, res) => {
-    if (req.user?.role !== 'admin' && req.user?.role !== 'manager') {
+    if ((req.user as any)?.role !== 'admin' && (req.user as any)?.role !== 'manager') {
       return res.status(403).json({ message: "Unauthorized to approve" });
     }
     const flock = await storage.updateFlock(Number(req.params.id), { 
       status: req.body.status,
-      approvedBy: req.user.id 
+      approvedBy: (req.user as any).id 
     } as any);
     res.json(flock);
   });
@@ -159,12 +159,12 @@ export async function registerRoutes(
   });
 
   app.patch("/api/feed/purchases/:id/approve", requireAuth, async (req, res) => {
-    if (req.user?.role !== 'admin' && req.user?.role !== 'manager') {
+    if ((req.user as any)?.role !== 'admin' && (req.user as any)?.role !== 'manager') {
       return res.status(403).json({ message: "Unauthorized to approve" });
     }
     const purchase = await storage.updateFeedPurchase(Number(req.params.id), { 
       status: req.body.status,
-      approvedBy: req.user.id 
+      approvedBy: (req.user as any).id 
     } as any);
     res.json(purchase);
   });
