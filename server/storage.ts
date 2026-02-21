@@ -66,6 +66,7 @@ export interface IStorage {
   getTotalEggProduction(): Promise<number>;
   getTotalSalesAmount(): Promise<number>;
   getTotalExpensesAmount(): Promise<number>;
+  getTotalFeedExpensesAmount(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -290,6 +291,11 @@ export class DatabaseStorage implements IStorage {
 
   async getTotalExpensesAmount(): Promise<number> {
     const [result] = await db.select({ value: sum(expenses.amount) }).from(expenses);
+    return Number(result?.value) || 0;
+  }
+
+  async getTotalFeedExpensesAmount(): Promise<number> {
+    const [result] = await db.select({ value: sum(feedPurchases.totalCost) }).from(feedPurchases);
     return Number(result?.value) || 0;
   }
 }

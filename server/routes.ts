@@ -266,6 +266,9 @@ export async function registerRoutes(
     const totalEggProduction = await storage.getTotalEggProduction();
     const totalSalesAmount = await storage.getTotalSalesAmount();
     const totalExpensesAmount = await storage.getTotalExpensesAmount();
+    const totalFeedExpensesAmount = await storage.getTotalFeedExpensesAmount();
+    
+    const totalProfit = totalSalesAmount - (totalExpensesAmount + totalFeedExpensesAmount);
     
     // Detailed feed stock
     const feedTypes = await storage.getFeedTypes();
@@ -283,7 +286,8 @@ export async function registerRoutes(
       lowStockAlerts,
       totalEggProduction,
       totalSalesAmount,
-      totalExpensesAmount
+      totalExpensesAmount,
+      totalProfit
     });
   });
 

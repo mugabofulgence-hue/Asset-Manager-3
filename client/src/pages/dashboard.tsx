@@ -64,6 +64,10 @@ export default function Dashboard() {
           <p className="text-muted-foreground">Welcome back! Here's what's happening on the farm today.</p>
         </div>
         <div className="flex gap-2">
+          <div className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 text-emerald-600 rounded-full text-sm font-bold border border-emerald-200">
+            <DollarSign className="w-4 h-4" />
+            <span>Net Profit: ${stats?.totalProfit?.toLocaleString() ?? "0"}</span>
+          </div>
           {stats?.lowStockAlerts ? (
             <div className="flex items-center gap-2 px-4 py-2 bg-destructive/10 text-destructive rounded-full text-sm font-medium animate-pulse">
               <AlertTriangle className="w-4 h-4" />
@@ -95,7 +99,7 @@ export default function Dashboard() {
         />
         <StatCard 
           title="Total Expenses" 
-          value={`$${stats?.totalExpensesAmount?.toLocaleString() ?? "0"}`}
+          value={`$${(Number(stats?.totalExpensesAmount || 0) + Number(stats?.totalFeedExpensesAmount || 0)).toLocaleString()}`}
           icon={TrendingUp} 
           className="bg-gradient-to-br from-rose-50 to-rose-100 border-rose-200"
         />
