@@ -268,9 +268,8 @@ export async function registerRoutes(
     const totalExpensesAmount = await storage.getTotalExpensesAmount();
     const totalFeedExpensesAmount = await storage.getTotalFeedExpensesAmount();
     
-    const totalProfit = totalSalesAmount - (totalExpensesAmount + totalFeedExpensesAmount);
-    
     const financialSummary = await storage.getFinancialSummary(30);
+    const totalProfit = financialSummary.netProfit; // Use 30-day profit for the main KPI
     
     // Detailed feed stock
     const feedTypes = await storage.getFeedTypes();
@@ -360,7 +359,7 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       name: "Layer House A",
       birdCount: 1000,
       breed: "Leghorn",
-      startDate: "2025-01-01"
+      startDate: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     });
     
     const flock2 = await storage.createFlock({
@@ -368,7 +367,7 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       name: "Layer House B",
       birdCount: 1200,
       breed: "Rhode Island Red",
-      startDate: "2025-02-01"
+      startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     });
 
     // Feed Types
@@ -394,7 +393,7 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       unitPrice: "450",
       totalCost: "900000",
       supplier: "AgroFeed Ltd",
-      date: "2025-02-15",
+      date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       status: "approved",
       batchNo: "B-001",
       storageLocation: "Silo A"
@@ -407,7 +406,7 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       unitPrice: "440",
       totalCost: "440000",
       supplier: "AgroFeed Ltd",
-      date: "2025-02-15",
+      date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       status: "approved",
       batchNo: "B-002",
       storageLocation: "Silo B"
@@ -418,7 +417,7 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       flockId: flock1.id,
       feedTypeId: feedA.id,
       quantity: 110,
-      date: "2025-02-16"
+      date: new Date().toISOString().split('T')[0]
     });
 
     // Egg Production
@@ -426,14 +425,14 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       flockId: flock1.id,
       quantity: 950,
       damaged: 5,
-      date: "2025-02-16"
+      date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     });
 
     await storage.createEggProduction({
       flockId: flock2.id,
       quantity: 1100,
       damaged: 10,
-      date: "2025-02-16"
+      date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     });
 
     console.log("Database seeded successfully.");
