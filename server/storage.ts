@@ -67,6 +67,12 @@ export interface IStorage {
   getTotalSalesAmount(): Promise<number>;
   getTotalExpensesAmount(): Promise<number>;
   getTotalFeedExpensesAmount(): Promise<number>;
+  getFinancialSummary(days?: number): Promise<{
+    grossRevenue: number;
+    feedExpenses: number;
+    operatingExpenses: number;
+    netProfit: number;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -297,6 +303,36 @@ export class DatabaseStorage implements IStorage {
   async getTotalFeedExpensesAmount(): Promise<number> {
     const [result] = await db.select({ value: sum(feedPurchases.totalCost) }).from(feedPurchases);
     return Number(result?.value) || 0;
+  }
+
+  async getFinancialSummary(days: number = 30): Promise<{
+    grossRevenue: number;
+    feedExpenses: number;
+    operatingExpenses: number;
+    netProfit: number;
+  }> {
+    const dateLimit = new Date();
+    dateLimit.setDate(dateLimit.getDate() - days);
+    const dateStr = dateLimit.toISOString().split('T')[0];
+
+    const [salesResult] = await db.select({ value: sum(sales.totalAmount) })
+      .from(sales)
+      .where(gte(sales.date, dateStr));
+    
+    const [feedResult] = await db.select({ value: sum(feedPurchases.totalCost) })
+      .from(feedPurchases)
+      .where(gte(feedPurchases.date, dateStr));
+
+    const [expenseResult] = await db.select({ value: sum(expenses.amount) })
+      .from(expenses)
+      .where(gte(expenses.date, dateStr));
+
+    const grossRevenue = Number(salesResult?.value) || 0;
+    const feedExpenses = Number(feedResult?.value) || 0;
+    const operatingExpenses = Number(expenseResult?.value) || 0;
+    const netProfit = grossRevenue - (feedExpenses + operatingExpenses);
+
+    return { grossRevenue, feedExpenses, operatingExpenses, netProfit };
   }
 }
 

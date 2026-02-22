@@ -270,6 +270,8 @@ export async function registerRoutes(
     
     const totalProfit = totalSalesAmount - (totalExpensesAmount + totalFeedExpensesAmount);
     
+    const financialSummary = await storage.getFinancialSummary(30);
+    
     // Detailed feed stock
     const feedTypes = await storage.getFeedTypes();
     const feedStock = await Promise.all(feedTypes.map(async (type) => ({
@@ -287,7 +289,8 @@ export async function registerRoutes(
       totalEggProduction,
       totalSalesAmount,
       totalExpensesAmount,
-      totalProfit
+      totalProfit,
+      financialSummary
     });
   });
 

@@ -4,14 +4,30 @@ import { Activity, Bird, Egg, Wheat, AlertTriangle, TrendingUp, DollarSign } fro
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Info } from "lucide-react";
 
-function StatCard({ title, value, icon: Icon, trend, className }: any) {
+function StatCard({ title, value, icon: Icon, trend, className, info }: any) {
   return (
     <Card className={cn("overflow-hidden border-none shadow-md hover:shadow-lg transition-all duration-300", className)}>
       <CardContent className="p-6">
         <div className="flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
+            <div className="flex items-center gap-1">
+              <p className="text-sm font-medium text-muted-foreground">{title}</p>
+              {info && (
+                <TooltipProvider>
+                  <UITooltip>
+                    <TooltipTrigger>
+                      <Info className="w-3 h-3 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p className="text-xs">{info}</p>
+                    </TooltipContent>
+                  </UITooltip>
+                </TooltipProvider>
+              )}
+            </div>
             <p className="text-3xl font-bold font-display">{value}</p>
           </div>
           <div className={cn("p-3 rounded-xl bg-background/50 backdrop-blur-sm", className?.includes("bg-primary") ? "text-primary-foreground" : "text-primary")}>
@@ -95,14 +111,48 @@ export default function Dashboard() {
           title="Total Sales" 
           value={`$${stats?.totalSalesAmount?.toLocaleString() ?? "0"}`}
           icon={DollarSign} 
+          info="Total revenue from egg and bird sales."
           className="bg-gradient-to-br from-violet-50 to-violet-100 border-violet-200"
         />
         <StatCard 
           title="Total Expenses" 
           value={`$${(Number(stats?.totalExpensesAmount || 0) + Number(stats?.totalFeedExpensesAmount || 0)).toLocaleString()}`}
           icon={TrendingUp} 
+          info="Combined cost of feed purchases and operating expenses."
           className="bg-gradient-to-br from-rose-50 to-rose-100 border-rose-200"
         />
+      </div>
+
+      {/* Financial Breakdown Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <Card className="lg:col-span-4 shadow-md border-border/50 bg-muted/30">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg font-semibold flex items-center gap-2">
+              <DollarSign className="w-5 h-5 text-emerald-600" />
+              Financial Breakdown (Last 30 Days)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Gross Revenue</p>
+                <p className="text-xl font-bold text-emerald-600">${stats?.financialSummary?.grossRevenue?.toLocaleString() ?? "0"}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Feed Costs</p>
+                <p className="text-xl font-bold text-rose-600">-${stats?.financialSummary?.feedExpenses?.toLocaleString() ?? "0"}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Operating Expenses</p>
+                <p className="text-xl font-bold text-rose-600">-${stats?.financialSummary?.operatingExpenses?.toLocaleString() ?? "0"}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Net Profit</p>
+                <p className="text-2xl font-black text-emerald-700">${stats?.financialSummary?.netProfit?.toLocaleString() ?? "0"}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
