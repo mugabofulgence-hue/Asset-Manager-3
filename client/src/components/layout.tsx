@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { 
   LayoutDashboard, Bird, Wheat, Egg, BadgeDollarSign, 
-  Receipt, Bell, LogOut, Menu, X, Activity 
+  Receipt, Bell, LogOut, Menu, X, Activity, DollarSign 
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
