@@ -329,12 +329,12 @@ export function useCreateSale() {
 
 // --- EXPENSES ---
 export function useExpenses() {
-  return useQuery({
+  return useQuery<Expense[]>({
     queryKey: [api.expenses.list.path],
     queryFn: async () => {
       const res = await fetch(api.expenses.list.path);
       if (!res.ok) throw new Error("Failed to fetch expenses");
-      return api.expenses.list.responses[200].parse(await res.json());
+      return await res.json();
     },
   });
 }
@@ -349,7 +349,7 @@ export function useCreateExpense() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to create expense");
-      return api.expenses.create.responses[201].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.expenses.list.path] }),
   });
