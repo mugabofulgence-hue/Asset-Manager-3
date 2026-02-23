@@ -36,6 +36,7 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
 import EggsPage from "@/pages/eggs";
 import SalesPage from "@/pages/sales";
 import ExpensesPage from "@/pages/expenses";
+import FinancialPage from "@/pages/financial";
 
 function Router() {
   return (
@@ -59,6 +60,9 @@ function Router() {
       </Route>
       <Route path="/expenses">
         {() => <ProtectedRoute component={ExpensesPage} />}
+      </Route>
+      <Route path="/financial">
+        {() => <ProtectedRoute component={FinancialPage} />}
       </Route>
       <Route path="/alerts">
         {() => <ProtectedRoute component={AlertsPage} />}

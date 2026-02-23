@@ -25,6 +25,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/eggs", label: "Egg Production", icon: Egg },
     { href: "/sales", label: "Sales", icon: BadgeDollarSign },
     { href: "/expenses", label: "Expenses", icon: Receipt },
+    { href: "/financial", label: "Financial", icon: DollarSign },
     { href: "/alerts", label: "Alerts", icon: Bell, badge: unreadAlerts > 0 ? unreadAlerts : null },
   ];
 

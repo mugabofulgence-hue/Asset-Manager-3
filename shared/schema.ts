@@ -88,10 +88,20 @@ export const sales = pgTable("sales", {
 export const expenses = pgTable("expenses", {
   id: serial("id").primaryKey(),
   date: date("date").notNull(),
-  category: text("category").notNull(), // feed, labor, medicine, utility
+  category: text("category").notNull(), // feed, labor, medicine, utility, chicks_purchase
   amount: numeric("amount").notNull(),
   notes: text("notes"),
   farmId: integer("farm_id").references(() => farms.id),
+});
+
+export const incomes = pgTable("incomes", {
+  id: serial("id").primaryKey(),
+  source: text("source").notNull(),
+  amount: numeric("amount").notNull(),
+  date: date("date").notNull(),
+  description: text("description"),
+  category: text("category").notNull(), // Egg Sales, Broiler Sales, By-products, Other
+  status: text("status").notNull().default("Paid"), // Paid, Pending
 });
 
 export const alerts = pgTable("alerts", {
@@ -129,6 +139,7 @@ export const insertFeedConsumptionSchema = createInsertSchema(feedConsumption).o
 export const insertEggProductionSchema = createInsertSchema(eggProduction).omit({ id: true });
 export const insertSaleSchema = createInsertSchema(sales).omit({ id: true });
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true });
+export const insertIncomeSchema = createInsertSchema(incomes).omit({ id: true });
 export const insertAlertSchema = createInsertSchema(alerts).omit({ id: true, createdAt: true });
 
 // === Types ===
@@ -142,4 +153,5 @@ export type FeedConsumption = typeof feedConsumption.$inferSelect;
 export type EggProduction = typeof eggProduction.$inferSelect;
 export type Sale = typeof sales.$inferSelect;
 export type Expense = typeof expenses.$inferSelect;
+export type Income = typeof incomes.$inferSelect;
 export type Alert = typeof alerts.$inferSelect;

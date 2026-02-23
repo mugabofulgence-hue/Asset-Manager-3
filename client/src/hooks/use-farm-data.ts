@@ -1,20 +1,89 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
+import { apiRequest } from "../lib/queryClient";
 import type { 
   InsertFlock, InsertFeedType, InsertFeedPurchase, 
   InsertFeedConsumption, InsertEggProduction, InsertSale, 
-  InsertExpense 
+  InsertExpense, InsertIncome, Income, Expense,
+  Flock, FeedType, FeedPurchase, FeedConsumption, EggProduction, Sale, Alert
 } from "@shared/schema";
 
 // --- FLOCKS ---
 export function useFlocks() {
-  return useQuery({
+  return useQuery<Flock[]>({
     queryKey: [api.flocks.list.path],
     queryFn: async () => {
       const res = await fetch(api.flocks.list.path);
       if (!res.ok) throw new Error("Failed to fetch flocks");
-      return api.flocks.list.responses[200].parse(await res.json());
+      return await res.json();
     },
+  });
+}
+
+// ... existing code ...
+
+// --- EXPENSES ---
+export function useExpenses() {
+  return useQuery<Expense[]>({
+    queryKey: [api.expenses.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.expenses.list.path);
+      if (!res.ok) throw new Error("Failed to fetch expenses");
+      return await res.json();
+    },
+  });
+}
+
+export function useCreateExpense() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: InsertExpense) => {
+      const res = await fetch(api.expenses.create.path, {
+        method: api.expenses.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create expense");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.expenses.list.path] }),
+  });
+}
+
+// --- INCOMES ---
+export function useIncomes() {
+  return useQuery<Income[]>({
+    queryKey: [api.incomes.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.incomes.list.path);
+      if (!res.ok) throw new Error("Failed to fetch incomes");
+      return await res.json();
+    },
+  });
+}
+
+export function useCreateIncome() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (income: any) => apiRequest(api.incomes.create.method, api.incomes.create.path, income),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
+  });
+}
+
+export function useUpdateIncome() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, income }: { id: number, income: any }) => 
+      apiRequest(api.incomes.update.method, buildUrl(api.incomes.update.path, { id }), income),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
+  });
+}
+
+export function useDeleteIncome() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiRequest(api.incomes.delete.method, buildUrl(api.incomes.delete.path, { id })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
   });
 }
 
@@ -36,12 +105,12 @@ export function useCreateFlock() {
 
 // --- FEED ---
 export function useFeedTypes() {
-  return useQuery({
+  return useQuery<FeedType[]>({
     queryKey: [api.feed.types.list.path],
     queryFn: async () => {
       const res = await fetch(api.feed.types.list.path);
       if (!res.ok) throw new Error("Failed to fetch feed types");
-      return api.feed.types.list.responses[200].parse(await res.json());
+      return await res.json();
     },
   });
 }
@@ -56,19 +125,19 @@ export function useCreateFeedType() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to create feed type");
-      return api.feed.types.create.responses[201].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.types.list.path] }),
   });
 }
 
 export function useFeedPurchases() {
-  return useQuery({
+  return useQuery<FeedPurchase[]>({
     queryKey: [api.feed.purchases.list.path],
     queryFn: async () => {
       const res = await fetch(api.feed.purchases.list.path);
       if (!res.ok) throw new Error("Failed to fetch feed purchases");
-      return api.feed.purchases.list.responses[200].parse(await res.json());
+      return await res.json();
     },
   });
 }
@@ -83,7 +152,7 @@ export function useCreateFeedPurchase() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to log purchase");
-      return api.feed.purchases.create.responses[201].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.purchases.list.path] }),
   });
@@ -142,7 +211,7 @@ export function useUpdateFlock() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to update flock");
-      return api.flocks.update.responses[200].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
   });
@@ -176,12 +245,12 @@ export function useApproveFlock() {
 }
 
 export function useFeedConsumption() {
-  return useQuery({
+  return useQuery<FeedConsumption[]>({
     queryKey: [api.feed.consumption.list.path],
     queryFn: async () => {
       const res = await fetch(api.feed.consumption.list.path);
       if (!res.ok) throw new Error("Failed to fetch feed consumption");
-      return api.feed.consumption.list.responses[200].parse(await res.json());
+      return await res.json();
     },
   });
 }
@@ -196,7 +265,7 @@ export function useCreateFeedConsumption() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to log consumption");
-      return api.feed.consumption.create.responses[201].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.consumption.list.path] }),
   });
@@ -204,12 +273,12 @@ export function useCreateFeedConsumption() {
 
 // --- EGGS ---
 export function useEggProduction() {
-  return useQuery({
+  return useQuery<EggProduction[]>({
     queryKey: [api.eggs.list.path],
     queryFn: async () => {
       const res = await fetch(api.eggs.list.path);
       if (!res.ok) throw new Error("Failed to fetch egg production");
-      return api.eggs.list.responses[200].parse(await res.json());
+      return await res.json();
     },
   });
 }
@@ -224,7 +293,7 @@ export function useCreateEggProduction() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to log production");
-      return api.eggs.create.responses[201].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.eggs.list.path] }),
   });
@@ -232,12 +301,12 @@ export function useCreateEggProduction() {
 
 // --- SALES ---
 export function useSales() {
-  return useQuery({
+  return useQuery<Sale[]>({
     queryKey: [api.sales.list.path],
     queryFn: async () => {
       const res = await fetch(api.sales.list.path);
       if (!res.ok) throw new Error("Failed to fetch sales");
-      return api.sales.list.responses[200].parse(await res.json());
+      return await res.json();
     },
   });
 }
@@ -252,7 +321,7 @@ export function useCreateSale() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to create sale");
-      return api.sales.create.responses[201].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.sales.list.path] }),
   });
@@ -288,12 +357,12 @@ export function useCreateExpense() {
 
 // --- ALERTS ---
 export function useAlerts() {
-  return useQuery({
+  return useQuery<Alert[]>({
     queryKey: [api.alerts.list.path],
     queryFn: async () => {
       const res = await fetch(api.alerts.list.path);
       if (!res.ok) throw new Error("Failed to fetch alerts");
-      return api.alerts.list.responses[200].parse(await res.json());
+      return await res.json();
     },
     refetchInterval: 30000, // Check for new alerts every 30s
   });
@@ -308,7 +377,7 @@ export function useMarkAlertRead() {
         method: api.alerts.markRead.method,
       });
       if (!res.ok) throw new Error("Failed to mark alert read");
-      return api.alerts.markRead.responses[200].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.alerts.list.path] }),
   });
@@ -316,12 +385,28 @@ export function useMarkAlertRead() {
 
 // --- DASHBOARD ---
 export function useDashboardStats() {
-  return useQuery({
+  return useQuery<any>({
     queryKey: [api.reports.dashboard.path],
     queryFn: async () => {
       const res = await fetch(api.reports.dashboard.path);
       if (!res.ok) throw new Error("Failed to fetch dashboard stats");
-      return api.reports.dashboard.responses[200].parse(await res.json());
+      return await res.json();
     },
+  });
+}
+
+export function useCreateFlock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: InsertFlock) => {
+      const res = await fetch(api.flocks.create.path, {
+        method: api.flocks.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create flock");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
   });
 }

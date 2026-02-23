@@ -55,6 +55,7 @@ export default function ExpensesPage() {
                       <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                       <SelectContent>
                         <SelectItem value="feed">Feed</SelectItem>
+                        <SelectItem value="chicks_purchase">Chicks/Pullets Purchase</SelectItem>
                         <SelectItem value="labor">Labor</SelectItem>
                         <SelectItem value="medicine">Medicine</SelectItem>
                         <SelectItem value="utility">Utility</SelectItem>

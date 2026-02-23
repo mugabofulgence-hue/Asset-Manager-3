@@ -239,6 +239,39 @@ export async function registerRoutes(
     }
   });
 
+  // === INCOMES ===
+  app.get(api.incomes.list.path, requireAuth, async (req, res) => {
+    const incomes = await storage.getIncomes();
+    res.json(incomes);
+  });
+
+  app.post(api.incomes.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.incomes.create.input.parse(req.body);
+      const income = await storage.createIncome(input);
+      res.status(201).json(income);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.patch(api.incomes.update.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.incomes.update.input.parse(req.body);
+      const income = await storage.updateIncome(Number(req.params.id), input);
+      res.json(income);
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json(err.errors);
+      else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.delete(api.incomes.delete.path, requireAuth, async (req, res) => {
+    await storage.deleteIncome(Number(req.params.id));
+    res.sendStatus(204);
+  });
+
   // === ALERTS ===
   app.get(api.alerts.list.path, requireAuth, async (req, res) => {
     const alerts = await storage.getAlerts();

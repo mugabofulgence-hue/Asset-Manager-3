@@ -54,6 +54,12 @@ export interface IStorage {
   getExpenses(): Promise<Expense[]>;
   createExpense(expense: any): Promise<Expense>;
 
+  // Income
+  getIncomes(): Promise<Income[]>;
+  createIncome(income: any): Promise<Income>;
+  updateIncome(id: number, income: any): Promise<Income>;
+  deleteIncome(id: number): Promise<void>;
+
   // Alerts
   getAlerts(): Promise<Alert[]>;
   getUnreadAlertsCount(): Promise<number>;
@@ -66,6 +72,7 @@ export interface IStorage {
   getTotalEggProduction(): Promise<number>;
   getTotalSalesAmount(): Promise<number>;
   getTotalExpensesAmount(): Promise<number>;
+  getTotalIncomesAmount(): Promise<number>;
   getTotalFeedExpensesAmount(): Promise<number>;
   getFinancialSummary(days?: number): Promise<{
     grossRevenue: number;
@@ -247,6 +254,24 @@ export class DatabaseStorage implements IStorage {
     return newExpense;
   }
 
+  async getIncomes(): Promise<Income[]> {
+    return await db.select().from(incomes).orderBy(desc(incomes.date));
+  }
+
+  async createIncome(income: any): Promise<Income> {
+    const [newIncome] = await db.insert(incomes).values(income).returning();
+    return newIncome;
+  }
+
+  async updateIncome(id: number, update: any): Promise<Income> {
+    const [updated] = await db.update(incomes).set(update).where(eq(incomes.id, id)).returning();
+    return updated;
+  }
+
+  async deleteIncome(id: number): Promise<void> {
+    await db.delete(incomes).where(eq(incomes.id, id));
+  }
+
   async getAlerts(): Promise<Alert[]> {
     return await db.select().from(alerts).orderBy(desc(alerts.createdAt));
   }
@@ -297,6 +322,11 @@ export class DatabaseStorage implements IStorage {
 
   async getTotalExpensesAmount(): Promise<number> {
     const [result] = await db.select({ value: sum(expenses.amount) }).from(expenses);
+    return Number(result?.value) || 0;
+  }
+
+  async getTotalIncomesAmount(): Promise<number> {
+    const [result] = await db.select({ value: sum(incomes.amount) }).from(incomes);
     return Number(result?.value) || 0;
   }
 

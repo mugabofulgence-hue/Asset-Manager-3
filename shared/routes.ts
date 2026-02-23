@@ -2,9 +2,10 @@ import { z } from "zod";
 import { 
   insertUserSchema, insertFarmSchema, insertFlockSchema, 
   insertFeedTypeSchema, insertFeedPurchaseSchema, insertFeedConsumptionSchema,
-  insertEggProductionSchema, insertSaleSchema, insertExpenseSchema, insertAlertSchema,
+  insertEggProductionSchema, insertSaleSchema, insertExpenseSchema, 
+  insertIncomeSchema, insertAlertSchema,
   users, farms, flocks, feedTypes, feedPurchases, feedConsumption, 
-  eggProduction, sales, expenses, alerts 
+  eggProduction, sales, expenses, incomes, alerts 
 } from "./schema";
 
 export const errorSchemas = {
@@ -168,6 +169,30 @@ export const api = {
       path: '/api/expenses' as const,
       input: insertExpenseSchema,
       responses: { 201: z.custom<typeof expenses.$inferSelect>() },
+    },
+  },
+  incomes: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/incomes' as const,
+      responses: { 200: z.array(z.custom<typeof incomes.$inferSelect>()) },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/incomes' as const,
+      input: insertIncomeSchema,
+      responses: { 201: z.custom<typeof incomes.$inferSelect>() },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/incomes/:id' as const,
+      input: insertIncomeSchema.partial(),
+      responses: { 200: z.custom<typeof incomes.$inferSelect>() },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/incomes/:id' as const,
+      responses: { 204: z.any() },
     },
   },
   alerts: {
