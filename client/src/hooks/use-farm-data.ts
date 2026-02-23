@@ -20,73 +20,6 @@ export function useFlocks() {
   });
 }
 
-// ... existing code ...
-
-// --- EXPENSES ---
-export function useExpenses() {
-  return useQuery<Expense[]>({
-    queryKey: [api.expenses.list.path],
-    queryFn: async () => {
-      const res = await fetch(api.expenses.list.path);
-      if (!res.ok) throw new Error("Failed to fetch expenses");
-      return await res.json();
-    },
-  });
-}
-
-export function useCreateExpense() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (data: InsertExpense) => {
-      const res = await fetch(api.expenses.create.path, {
-        method: api.expenses.create.method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Failed to create expense");
-      return await res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.expenses.list.path] }),
-  });
-}
-
-// --- INCOMES ---
-export function useIncomes() {
-  return useQuery<Income[]>({
-    queryKey: [api.incomes.list.path],
-    queryFn: async () => {
-      const res = await fetch(api.incomes.list.path);
-      if (!res.ok) throw new Error("Failed to fetch incomes");
-      return await res.json();
-    },
-  });
-}
-
-export function useCreateIncome() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (income: any) => apiRequest(api.incomes.create.method, api.incomes.create.path, income),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
-  });
-}
-
-export function useUpdateIncome() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, income }: { id: number, income: any }) => 
-      apiRequest(api.incomes.update.method, buildUrl(api.incomes.update.path, { id }), income),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
-  });
-}
-
-export function useDeleteIncome() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => apiRequest(api.incomes.delete.method, buildUrl(api.incomes.delete.path, { id })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
-  });
-}
-
 export function useCreateFlock() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -97,7 +30,50 @@ export function useCreateFlock() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to create flock");
-      return api.flocks.create.responses[201].parse(await res.json());
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
+  });
+}
+
+export function useUpdateFlock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertFlock> }) => {
+      const res = await fetch(buildUrl(api.flocks.update.path, { id }), {
+        method: api.flocks.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update flock");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
+  });
+}
+
+export function useDeleteFlock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/flocks/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete flock");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
+  });
+}
+
+export function useApproveFlock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      const res = await fetch(`/api/flocks/${id}/approve`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error("Failed to approve flock");
+      return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
   });
@@ -198,49 +174,6 @@ export function useApproveFeedPurchase() {
       return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.purchases.list.path] }),
-  });
-}
-
-export function useUpdateFlock() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertFlock> }) => {
-      const res = await fetch(buildUrl(api.flocks.update.path, { id }), {
-        method: api.flocks.update.method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Failed to update flock");
-      return await res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
-  });
-}
-
-export function useDeleteFlock() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: number) => {
-      const res = await fetch(`/api/flocks/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete flock");
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
-  });
-}
-
-export function useApproveFlock() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, status }: { id: number; status: string }) => {
-      const res = await fetch(`/api/flocks/${id}/approve`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      if (!res.ok) throw new Error("Failed to approve flock");
-      return await res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
   });
 }
 
@@ -355,6 +288,43 @@ export function useCreateExpense() {
   });
 }
 
+// --- INCOMES ---
+export function useIncomes() {
+  return useQuery<Income[]>({
+    queryKey: [api.incomes.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.incomes.list.path);
+      if (!res.ok) throw new Error("Failed to fetch incomes");
+      return await res.json();
+    },
+  });
+}
+
+export function useCreateIncome() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (income: any) => apiRequest(api.incomes.create.method, api.incomes.create.path, income),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
+  });
+}
+
+export function useUpdateIncome() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, income }: { id: number, income: any }) => 
+      apiRequest(api.incomes.update.method, buildUrl(api.incomes.update.path, { id }), income),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
+  });
+}
+
+export function useDeleteIncome() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiRequest(api.incomes.delete.method, buildUrl(api.incomes.delete.path, { id })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.incomes.list.path] }),
+  });
+}
+
 // --- ALERTS ---
 export function useAlerts() {
   return useQuery<Alert[]>({
@@ -392,21 +362,5 @@ export function useDashboardStats() {
       if (!res.ok) throw new Error("Failed to fetch dashboard stats");
       return await res.json();
     },
-  });
-}
-
-export function useCreateFlock() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (data: InsertFlock) => {
-      const res = await fetch(api.flocks.create.path, {
-        method: api.flocks.create.method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Failed to create flock");
-      return await res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.flocks.list.path] }),
   });
 }
