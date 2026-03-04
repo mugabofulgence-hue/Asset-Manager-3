@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertFeedTypeSchema, insertFeedPurchaseSchema, type FeedPurchase } from "@shared/schema";
-import { Plus, Wheat, ShoppingCart, Edit2, Trash2, CheckCircle, XCircle } from "lucide-react";
+import { Plus, Wheat, ShoppingCart, Edit2, Trash2, CheckCircle, XCircle, Printer } from "lucide-react";
 import { z } from "zod";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
@@ -140,6 +140,10 @@ export default function FeedPage() {
     });
   };
 
+  const handlePrint = () => {
+    window.print();
+  };
+
   const isAdminOrManager = user?.role === 'admin' || user?.role === 'manager';
 
   return (
@@ -262,7 +266,10 @@ export default function FeedPage() {
         </TabsContent>
 
         <TabsContent value="purchases" className="space-y-6">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2 print:hidden">
+            <Button variant="outline" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-2" /> Print Report
+            </Button>
             <Dialog open={purchaseDialogOpen} onOpenChange={(open) => {
               setPurchaseDialogOpen(open);
               if (!open) {
@@ -439,7 +446,7 @@ export default function FeedPage() {
                     <TableHead className="text-right">Unit Price</TableHead>
                     <TableHead className="text-right">Total Cost</TableHead>
                     <TableHead className="text-right">Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="text-right print:hidden">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -464,7 +471,7 @@ export default function FeedPage() {
                             {purchase.status}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right print:hidden">
                           <div className="flex justify-end gap-1">
                             {isAdminOrManager && purchase.status === 'pending' && (
                               <>
