@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertFeedTypeSchema, insertFeedPurchaseSchema, type FeedPurchase } from "@shared/schema";
-import { Plus, Wheat, ShoppingCart, Edit2, Trash2, CheckCircle, XCircle, Printer } from "lucide-react";
+import { Plus, Wheat, ShoppingCart, Edit2, Trash2, CheckCircle, XCircle, Printer, FileSpreadsheet } from "lucide-react";
+import * as XLSX from "xlsx";
 import { z } from "zod";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
@@ -144,6 +145,46 @@ export default function FeedPage() {
     window.print();
   };
 
+  const handleExportExcel = () => {
+    if (!purchases || !feedTypes) return;
+
+    const data = purchases.map((p) => {
+      const type = feedTypes.find((t) => t.id === p.feedTypeId);
+      return {
+        Date: format(new Date(p.date), "MMM d, yyyy"),
+        "Feed Type": type?.name || "Unknown",
+        "Feed Name": p.feedName || "-",
+        Supplier: p.supplier || "-",
+        Quantity: `${p.quantity} ${type?.unit || ""}`,
+        "Unit Price": `$${p.unitPrice}`,
+        "Total Cost": `$${p.totalCost}`,
+        Status: p.status,
+      };
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    
+    // Add totals row
+    const totalCost = purchases.reduce((sum, p) => sum + parseFloat(p.totalCost), 0);
+    XLSX.utils.sheet_add_aoa(worksheet, [["", "", "", "", "", "TOTAL:", `$${totalCost.toFixed(2)}`]], { origin: -1 });
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Stock Report");
+
+    // Auto-adjust column width
+    const maxWidths = data.reduce((acc: any, row: any) => {
+      Object.keys(row).forEach((key, i) => {
+        const value = String(row[key]);
+        acc[i] = Math.max(acc[i] || 0, value.length, key.length);
+      });
+      return acc;
+    }, []);
+    worksheet["!cols"] = maxWidths.map((w: number) => ({ w: w + 2 }));
+
+    const dateStr = format(new Date(), "yyyy_MM_dd");
+    XLSX.writeFile(workbook, `Stock_Report_${dateStr}.xlsx`);
+  };
+
   const isAdminOrManager = user?.role === 'admin' || user?.role === 'manager';
 
   return (
@@ -269,6 +310,9 @@ export default function FeedPage() {
           <div className="flex justify-end gap-2 print:hidden">
             <Button variant="outline" onClick={handlePrint}>
               <Printer className="w-4 h-4 mr-2" /> Print Report
+            </Button>
+            <Button variant="outline" onClick={handleExportExcel}>
+              <FileSpreadsheet className="w-4 h-4 mr-2" /> Export to Excel
             </Button>
             <Dialog open={purchaseDialogOpen} onOpenChange={(open) => {
               setPurchaseDialogOpen(open);
