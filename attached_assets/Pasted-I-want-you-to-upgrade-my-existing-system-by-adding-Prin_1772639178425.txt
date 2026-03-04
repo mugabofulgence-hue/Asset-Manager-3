@@ -1,0 +1,118 @@
+I want you to upgrade my existing system by adding Printing, PDF Export, Excel Export, and improving the Stock Management module.
+
+IMPORTANT:
+- DO NOT delete or reset any existing data.
+- DO NOT drop any existing tables.
+- DO NOT modify existing records.
+- Only extend the system safely.
+- If database changes are needed, use migrations without data loss.
+
+--------------------------------------------------
+1. ADD PRINT FUNCTIONALITY
+--------------------------------------------------
+
+- Add a "Print" button on:
+   - Stock page
+   - Sales page
+   - Expenses page
+   - Reports page
+
+- When clicked:
+   - Open a clean printable layout (A4 format)
+   - Include:
+        * Company/System name
+        * Logo (if available)
+        * Report title
+        * Date generated
+        * Data table
+        * Totals/Summary
+   - Use professional formatting
+   - Must not affect database
+
+--------------------------------------------------
+2. ADD EXPORT TO PDF
+--------------------------------------------------
+
+- Add an "Export to PDF" button.
+- Generate a formatted PDF file.
+- Include:
+     * Header
+     * Report Title
+     * Date range (if selected)
+     * Table data
+     * Totals
+- File name example:
+     Stock_Report_YYYY_MM_DD.pdf
+- Use a reliable library (jsPDF or pdfkit depending on stack).
+- Must only read data, not modify it.
+
+--------------------------------------------------
+3. ADD EXPORT TO EXCEL
+--------------------------------------------------
+
+- Add an "Export to Excel" button.
+- Excel file must:
+     * Have proper column headers
+     * Auto-adjust column width
+     * Include totals row
+     * Clean formatting
+- File name example:
+     Stock_Report_YYYY_MM_DD.xlsx
+- Use xlsx or exceljs.
+- Must not change existing records.
+
+--------------------------------------------------
+4. IMPROVE STOCK MANAGEMENT (WITHOUT DATA LOSS)
+--------------------------------------------------
+
+Upgrade the stock module by ADDING:
+
+- Opening Stock field
+- Stock In (Purchases)
+- Stock Out (Sales/Usage)
+- Automatic Stock Balance calculation
+- Minimum Stock Level
+- Low Stock Alert
+- Stock Movement History (log table if needed)
+- Search by product
+- Filter by date
+- Stock valuation (quantity × buying price)
+- Dashboard summary:
+      * Total products
+      * Low stock items
+      * Total stock value
+
+If new tables are needed:
+- Create them safely
+- Do NOT drop old tables
+- Keep existing stock data intact
+
+--------------------------------------------------
+5. REPORTS SECTION
+--------------------------------------------------
+
+Create a Reports tab where admin can:
+- Select date range
+- Generate:
+     * Stock Report
+     * Sales Report
+     * Expense Report
+- View summary cards before exporting
+- Print or Export
+
+--------------------------------------------------
+6. CODE QUALITY
+--------------------------------------------------
+
+- Keep existing features untouched
+- Do not break current functionality
+- Use modular clean structure
+- Add loading indicators when generating files
+- Add error handling
+- Ensure backend routes are secure
+- Make UI responsive
+
+Again:
+VERY IMPORTANT → Preserve all existing data.
+This is a production system.
+Only extend, do not delete or reset anything.
