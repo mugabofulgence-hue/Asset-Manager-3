@@ -288,6 +288,19 @@ export function useCreateExpense() {
   });
 }
 
+// --- FEED STOCK SUMMARY ---
+export function useFeedStockSummary() {
+  return useQuery<any[]>({
+    queryKey: ["/api/feed/stock-summary"],
+    queryFn: async () => {
+      const res = await fetch("/api/feed/stock-summary");
+      if (!res.ok) throw new Error("Failed to fetch stock summary");
+      return await res.json();
+    },
+    refetchInterval: 60000,
+  });
+}
+
 // --- INCOMES ---
 export function useIncomes() {
   return useQuery<Income[]>({

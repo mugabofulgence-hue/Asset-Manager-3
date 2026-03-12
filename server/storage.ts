@@ -38,6 +38,7 @@ export interface IStorage {
   getFeedConsumption(): Promise<FeedConsumption[]>;
   createFeedConsumption(consumption: any): Promise<FeedConsumption>;
   getFeedStock(feedTypeId: number): Promise<number>;
+  getAllFeedStockSummary(): Promise<Array<FeedType & { stockBalance: number; isLowStock: boolean; isCriticalStock: boolean }>>;
 
   // Eggs
   getEggProduction(): Promise<EggProduction[]>;
@@ -183,6 +184,21 @@ export class DatabaseStorage implements IStorage {
     const totalPurchased = Number(purchased?.value) || 0;
     const totalConsumed = Number(consumed?.value) || 0;
     return totalPurchased - totalConsumed;
+  }
+
+  async getAllFeedStockSummary() {
+    const types = await db.select().from(feedTypes);
+    return await Promise.all(types.map(async (type) => {
+      const stockBalance = await this.getFeedStock(type.id);
+      const minLevel = type.minimumStockLevel ?? 50;
+      const reorder = type.reorderPoint ?? 100;
+      return {
+        ...type,
+        stockBalance,
+        isCriticalStock: stockBalance <= minLevel,
+        isLowStock: stockBalance <= reorder,
+      };
+    }));
   }
 
   async getEggProduction(): Promise<EggProduction[]> {

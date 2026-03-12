@@ -1,4 +1,4 @@
-import { useFeedTypes, useCreateFeedType, useFeedPurchases, useCreateFeedPurchase, useUpdateFeedPurchase, useDeleteFeedPurchase, useApproveFeedPurchase } from "@/hooks/use-farm-data";
+import { useFeedTypes, useCreateFeedType, useFeedPurchases, useCreateFeedPurchase, useUpdateFeedPurchase, useDeleteFeedPurchase, useApproveFeedPurchase, useFeedStockSummary } from "@/hooks/use-farm-data";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 export default function FeedPage() {
   const { data: feedTypes } = useFeedTypes();
   const { data: purchases } = useFeedPurchases();
+  const { data: stockSummary } = useFeedStockSummary();
   const createType = useCreateFeedType();
   const createPurchase = useCreateFeedPurchase();
   const updatePurchase = useUpdateFeedPurchase();
@@ -35,6 +36,7 @@ export default function FeedPage() {
   const typeForm = useForm({
     resolver: zodResolver(insertFeedTypeSchema.extend({
       reorderPoint: z.coerce.number(),
+      minimumStockLevel: z.coerce.number(),
       costPerUnit: z.coerce.string(),
       leadTimeDays: z.coerce.number().optional(),
     })),
@@ -42,6 +44,7 @@ export default function FeedPage() {
       name: "",
       unit: "kg",
       reorderPoint: 100,
+      minimumStockLevel: 50,
       costPerUnit: "0",
       leadTimeDays: 3,
       category: "Layer",
@@ -248,7 +251,7 @@ export default function FeedPage() {
                         </FormItem>
                       )}
                     />
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-3 gap-4">
                       <FormField
                         control={typeForm.control}
                         name="unit"
@@ -256,6 +259,17 @@ export default function FeedPage() {
                           <FormItem>
                             <FormLabel>Unit</FormLabel>
                             <FormControl><Input placeholder="kg" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={typeForm.control}
+                        name="minimumStockLevel"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Min Stock Level</FormLabel>
+                            <FormControl><Input type="number" {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -279,30 +293,81 @@ export default function FeedPage() {
             </Dialog>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {feedTypes?.map(type => (
-              <Card key={type.id} className="border-l-4 border-l-primary shadow-sm hover:shadow-md transition-shadow">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <div className="space-y-1">
-                    <CardTitle className="text-lg font-bold">{type.name}</CardTitle>
-                    <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{type.category}</p>
-                  </div>
-                  <Wheat className="w-5 h-5 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Unit Cost:</span>
-                      <span className="font-medium">${type.costPerUnit}/{type.unit}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Reorder at:</span>
-                      <span className="font-medium text-amber-600">{type.reorderPoint} {type.unit}</span>
-                    </div>
-                  </div>
+          {/* Summary row */}
+          {stockSummary && (
+            <div className="grid grid-cols-3 gap-4 mb-2">
+              <Card className="bg-blue-50 dark:bg-blue-950/30 border-blue-200">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Total Products</p>
+                  <p className="text-2xl font-bold mt-1">{stockSummary.length}</p>
                 </CardContent>
               </Card>
-            ))}
+              <Card className="bg-amber-50 dark:bg-amber-950/30 border-amber-200">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Low Stock Items</p>
+                  <p className="text-2xl font-bold mt-1 text-amber-600">{stockSummary.filter((s: any) => s.isLowStock).length}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-red-50 dark:bg-red-950/30 border-red-200">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Critical Stock</p>
+                  <p className="text-2xl font-bold mt-1 text-red-600">{stockSummary.filter((s: any) => s.isCriticalStock).length}</p>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {(stockSummary ?? feedTypes)?.map((type: any) => {
+              const balance = type.stockBalance ?? 0;
+              const isCritical = type.isCriticalStock;
+              const isLow = type.isLowStock;
+              const borderColor = isCritical ? "border-l-red-500" : isLow ? "border-l-amber-500" : "border-l-primary";
+              return (
+                <Card key={type.id} className={`border-l-4 ${borderColor} shadow-sm hover:shadow-md transition-shadow`}>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <div className="space-y-1">
+                      <CardTitle className="text-lg font-bold">{type.name}</CardTitle>
+                      <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{type.category}</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      {isCritical && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 uppercase">Critical</span>
+                      )}
+                      {!isCritical && isLow && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 uppercase">Low Stock</span>
+                      )}
+                      {!isLow && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-700 uppercase">OK</span>
+                      )}
+                      <Wheat className="w-5 h-5 text-muted-foreground" />
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Stock Balance:</span>
+                        <span className={`font-bold ${isCritical ? "text-red-600" : isLow ? "text-amber-600" : "text-green-600"}`}>
+                          {balance} {type.unit}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Min Level:</span>
+                        <span className="font-medium text-red-500">{type.minimumStockLevel ?? 50} {type.unit}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Reorder at:</span>
+                        <span className="font-medium text-amber-600">{type.reorderPoint} {type.unit}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Unit Cost:</span>
+                        <span className="font-medium">${type.costPerUnit}/{type.unit}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         </TabsContent>
 

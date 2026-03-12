@@ -36,6 +36,7 @@ export const feedTypes = pgTable("feed_types", {
   name: text("name").notNull(),
   unit: text("unit").notNull().default("kg"),
   reorderPoint: integer("reorder_point").notNull().default(100),
+  minimumStockLevel: integer("minimum_stock_level").notNull().default(50),
   costPerUnit: numeric("cost_per_unit").notNull().default("0"),
   leadTimeDays: integer("lead_time_days").default(3),
   category: text("category"), // Starter, Grower, Layer, Ingredient

@@ -186,6 +186,16 @@ export async function registerRoutes(
     }
   });
 
+  // === FEED STOCK SUMMARY ===
+  app.get("/api/feed/stock-summary", requireAuth, async (req, res) => {
+    try {
+      const summary = await storage.getAllFeedStockSummary();
+      res.json(summary);
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
   // === EGGS ===
   app.get(api.eggs.list.path, requireAuth, async (req, res) => {
     const production = await storage.getEggProduction();
@@ -342,24 +352,27 @@ async function checkAlerts() {
     const feedTypes = await storage.getFeedTypes();
     for (const type of feedTypes) {
       const stock = await storage.getFeedStock(type.id);
-      if (stock <= type.reorderPoint) {
-        const message = `Low stock for ${type.name}: ${stock}kg remaining (Reorder point: ${type.reorderPoint}kg)`;
+      const minLevel = type.minimumStockLevel ?? 50;
+      const reorder = type.reorderPoint ?? 100;
+
+      // Critical alert: stock at or below minimum stock level
+      if (stock <= minLevel) {
+        const message = `CRITICAL: ${type.name} is at minimum stock level — only ${stock}${type.unit} remaining!`;
         const existing = await storage.getExistingAlert('low_feed', message);
         if (!existing) {
-          await storage.createAlert({
-            type: 'low_feed',
-            message: message,
-            severity: 'high',
-            isRead: false
-          });
-          console.log("Alert created:", message);
+          await storage.createAlert({ type: 'low_feed', message, severity: 'high', isRead: false });
+          console.log("Critical stock alert:", message);
+        }
+      } else if (stock <= reorder) {
+        // Warning alert: stock at or below reorder point but above minimum
+        const message = `Low stock for ${type.name}: ${stock}${type.unit} remaining (reorder at ${reorder}${type.unit})`;
+        const existing = await storage.getExistingAlert('low_feed', message);
+        if (!existing) {
+          await storage.createAlert({ type: 'low_feed', message, severity: 'medium', isRead: false });
+          console.log("Low stock alert:", message);
         }
       }
     }
-    
-    // Future: Production drop logic using OpenAI
-    // const production = await storage.getEggProduction();
-    // Use openai to analyze trend...
   } catch (error) {
     console.error("Error checking alerts:", error);
   }
