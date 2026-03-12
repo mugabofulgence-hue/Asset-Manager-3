@@ -116,7 +116,7 @@ export default function SalesPage() {
                   <TableCell className="capitalize">{s.type}</TableCell>
                   <TableCell>{s.buyer || "-"}</TableCell>
                   <TableCell className="text-right">{s.quantity}</TableCell>
-                  <TableCell className="text-right font-bold text-green-600">${s.totalAmount}</TableCell>
+                  <TableCell className="text-right font-bold text-green-600">FRW {s.totalAmount}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

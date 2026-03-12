@@ -94,7 +94,7 @@ export default function ExpensesPage() {
                   <TableCell>{format(new Date(e.date), 'MMM d, yyyy')}</TableCell>
                   <TableCell className="capitalize">{e.category}</TableCell>
                   <TableCell>{e.notes || "-"}</TableCell>
-                  <TableCell className="text-right font-bold text-destructive">${e.amount}</TableCell>
+                  <TableCell className="text-right font-bold text-destructive">FRW {e.amount}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

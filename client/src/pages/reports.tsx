@@ -133,13 +133,13 @@ export default function ReportsPage() {
             data-testid="button-export-excel"
             onClick={() => {
               if (activeTab === "sales") {
-                const rows = filteredSales.map(s => [format(parseISO(s.date), "MMM d, yyyy"), s.type || "eggs", s.buyer || "-", s.quantity, `$${parseFloat(s.pricePerUnit).toFixed(2)}`, `$${parseFloat(s.totalAmount).toFixed(2)}`]);
-                exportToExcel(rows, ["Date", "Type", "Buyer", "Quantity", "Unit Price", "Total"], ["", "", "", "", "TOTAL:", `$${totalSales.toFixed(2)}`], "Sales_Report");
+                const rows = filteredSales.map(s => [format(parseISO(s.date), "MMM d, yyyy"), s.type || "eggs", s.buyer || "-", s.quantity, `FRW ${parseFloat(s.pricePerUnit).toFixed(2)}`, `FRW ${parseFloat(s.totalAmount).toFixed(2)}`]);
+                exportToExcel(rows, ["Date", "Type", "Buyer", "Quantity", "Unit Price", "Total"], ["", "", "", "", "TOTAL:", `FRW ${totalSales.toFixed(2)}`], "Sales_Report");
               } else if (activeTab === "expenses") {
-                const rows = filteredExpenses.map(e => [format(parseISO(e.date), "MMM d, yyyy"), e.category, e.notes || "-", `$${parseFloat(e.amount).toFixed(2)}`]);
-                exportToExcel(rows, ["Date", "Category", "Notes", "Amount"], ["", "", "TOTAL:", `$${totalExpenses.toFixed(2)}`], "Expense_Report");
+                const rows = filteredExpenses.map(e => [format(parseISO(e.date), "MMM d, yyyy"), e.category, e.notes || "-", `FRW ${parseFloat(e.amount).toFixed(2)}`]);
+                exportToExcel(rows, ["Date", "Category", "Notes", "Amount"], ["", "", "TOTAL:", `FRW ${totalExpenses.toFixed(2)}`], "Expense_Report");
               } else {
-                const rows = (stockSummary || []).map((s: any) => [s.name, s.category, s.stockBalance, s.unit, s.minimumStockLevel, s.reorderPoint, `$${parseFloat(s.costPerUnit).toFixed(2)}`, s.isCriticalStock ? "Critical" : s.isLowStock ? "Low" : "OK"]);
+                const rows = (stockSummary || []).map((s: any) => [s.name, s.category, s.stockBalance, s.unit, s.minimumStockLevel, s.reorderPoint, `FRW ${parseFloat(s.costPerUnit).toFixed(2)}`, s.isCriticalStock ? "Critical" : s.isLowStock ? "Low" : "OK"]);
                 exportToExcel(rows, ["Feed Type", "Category", "Balance", "Unit", "Min Level", "Reorder At", "Unit Cost", "Status"], [], "Stock_Report");
               }
             }}
@@ -176,14 +176,14 @@ export default function ReportsPage() {
         <Card className="border-l-4 border-l-green-500">
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Total Sales</p>
-            <p className="text-2xl font-bold mt-1 text-green-600">${totalSales.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <p className="text-2xl font-bold mt-1 text-green-600">FRW {totalSales.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{filteredSales.length} transactions</p>
           </CardContent>
         </Card>
         <Card className="border-l-4 border-l-red-500">
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1"><TrendingDown className="w-3 h-3" /> Total Expenses</p>
-            <p className="text-2xl font-bold mt-1 text-red-600">${totalExpenses.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <p className="text-2xl font-bold mt-1 text-red-600">FRW {totalExpenses.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{filteredExpenses.length} records</p>
           </CardContent>
         </Card>
@@ -191,7 +191,7 @@ export default function ReportsPage() {
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1"><DollarSign className="w-3 h-3" /> Net Profit</p>
             <p className={`text-2xl font-bold mt-1 ${netProfit >= 0 ? "text-blue-600" : "text-orange-600"}`}>
-              {netProfit < 0 ? "-" : ""}${Math.abs(netProfit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {netProfit < 0 ? "-" : ""}FRW {Math.abs(netProfit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">{netProfit >= 0 ? "Profitable period" : "Loss period"}</p>
           </CardContent>
@@ -199,7 +199,7 @@ export default function ReportsPage() {
         <Card className="border-l-4 border-l-amber-500">
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1"><Package className="w-3 h-3" /> Stock Value</p>
-            <p className="text-2xl font-bold mt-1 text-amber-600">${totalStockValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <p className="text-2xl font-bold mt-1 text-amber-600">FRW {totalStockValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{lowStockCount} low, {criticalCount} critical</p>
           </CardContent>
         </Card>
@@ -226,7 +226,7 @@ export default function ReportsPage() {
               <Card className="bg-green-50 dark:bg-green-950/30">
                 <CardContent className="pt-4 pb-3">
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Revenue</p>
-                  <p className="text-xl font-bold text-green-700">${totalSales.toFixed(2)}</p>
+                  <p className="text-xl font-bold text-green-700">FRW {totalSales.toFixed(2)}</p>
                 </CardContent>
               </Card>
               <Card className="bg-blue-50 dark:bg-blue-950/30">
@@ -238,7 +238,7 @@ export default function ReportsPage() {
               <Card className="bg-amber-50 dark:bg-amber-950/30">
                 <CardContent className="pt-4 pb-3">
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Avg Price</p>
-                  <p className="text-xl font-bold text-amber-700">${avgSalePrice.toFixed(2)}</p>
+                  <p className="text-xl font-bold text-amber-700">FRW {avgSalePrice.toFixed(2)}</p>
                 </CardContent>
               </Card>
             </div>
@@ -269,14 +269,14 @@ export default function ReportsPage() {
                             <TableCell><Badge variant="outline" className="capitalize">{s.type || "eggs"}</Badge></TableCell>
                             <TableCell>{s.buyer || "—"}</TableCell>
                             <TableCell className="text-right">{s.quantity.toLocaleString()}</TableCell>
-                            <TableCell className="text-right">${parseFloat(s.pricePerUnit).toFixed(2)}</TableCell>
-                            <TableCell className="text-right font-bold text-green-600">${parseFloat(s.totalAmount).toFixed(2)}</TableCell>
+                            <TableCell className="text-right">FRW {parseFloat(s.pricePerUnit).toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-bold text-green-600">FRW {parseFloat(s.totalAmount).toFixed(2)}</TableCell>
                           </TableRow>
                         ))}
                         <TableRow className="bg-muted/50 font-bold">
                           <TableCell colSpan={4}>TOTAL</TableCell>
                           <TableCell />
-                          <TableCell className="text-right text-green-700 font-bold">${totalSales.toFixed(2)}</TableCell>
+                          <TableCell className="text-right text-green-700 font-bold">FRW {totalSales.toFixed(2)}</TableCell>
                         </TableRow>
                       </>
                     )}
@@ -301,7 +301,7 @@ export default function ReportsPage() {
                 <Card key={cat} className="bg-red-50 dark:bg-red-950/30">
                   <CardContent className="pt-3 pb-2">
                     <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider capitalize">{cat.replace(/_/g, " ")}</p>
-                    <p className="text-lg font-bold text-red-700">${amount.toFixed(2)}</p>
+                    <p className="text-lg font-bold text-red-700">FRW {amount.toFixed(2)}</p>
                   </CardContent>
                 </Card>
               ))}
@@ -337,12 +337,12 @@ export default function ReportsPage() {
                               <Badge variant="outline" className="capitalize">{e.category.replace(/_/g, " ")}</Badge>
                             </TableCell>
                             <TableCell className="text-muted-foreground">{e.notes || "—"}</TableCell>
-                            <TableCell className="text-right font-bold text-red-600">${parseFloat(e.amount).toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-bold text-red-600">FRW {parseFloat(e.amount).toFixed(2)}</TableCell>
                           </TableRow>
                         ))}
                         <TableRow className="bg-muted/50 font-bold">
                           <TableCell colSpan={3}>TOTAL</TableCell>
-                          <TableCell className="text-right text-red-700 font-bold">${totalExpenses.toFixed(2)}</TableCell>
+                          <TableCell className="text-right text-red-700 font-bold">FRW {totalExpenses.toFixed(2)}</TableCell>
                         </TableRow>
                       </>
                     )}
@@ -378,7 +378,7 @@ export default function ReportsPage() {
               <Card className="bg-green-50 dark:bg-green-950/30">
                 <CardContent className="pt-4 pb-3">
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Stock Value</p>
-                  <p className="text-xl font-bold text-green-700">${totalStockValue.toFixed(2)}</p>
+                  <p className="text-xl font-bold text-green-700">FRW {totalStockValue.toFixed(2)}</p>
                 </CardContent>
               </Card>
             </div>
@@ -416,8 +416,8 @@ export default function ReportsPage() {
                               </TableCell>
                               <TableCell className="text-right text-red-500">{s.minimumStockLevel ?? 50} {s.unit}</TableCell>
                               <TableCell className="text-right text-amber-600">{s.reorderPoint} {s.unit}</TableCell>
-                              <TableCell className="text-right">${parseFloat(s.costPerUnit || "0").toFixed(2)}</TableCell>
-                              <TableCell className="text-right font-medium">${value.toFixed(2)}</TableCell>
+                              <TableCell className="text-right">FRW {parseFloat(s.costPerUnit || "0").toFixed(2)}</TableCell>
+                              <TableCell className="text-right font-medium">FRW {value.toFixed(2)}</TableCell>
                               <TableCell>
                                 <Badge className={s.isCriticalStock ? "bg-red-100 text-red-700 border-red-200" : s.isLowStock ? "bg-amber-100 text-amber-700 border-amber-200" : "bg-green-100 text-green-700 border-green-200"} variant="outline">
                                   {s.isCriticalStock ? "Critical" : s.isLowStock ? "Low" : "OK"}
@@ -428,7 +428,7 @@ export default function ReportsPage() {
                         })}
                         <TableRow className="bg-muted/50 font-bold">
                           <TableCell colSpan={6}>TOTAL STOCK VALUE</TableCell>
-                          <TableCell className="text-right text-green-700 font-bold">${totalStockValue.toFixed(2)}</TableCell>
+                          <TableCell className="text-right text-green-700 font-bold">FRW {totalStockValue.toFixed(2)}</TableCell>
                           <TableCell />
                         </TableRow>
                       </>

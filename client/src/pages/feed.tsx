@@ -159,8 +159,8 @@ export default function FeedPage() {
         "Feed Name": p.feedName || "-",
         Supplier: p.supplier || "-",
         Quantity: `${p.quantity} ${type?.unit || ""}`,
-        "Unit Price": `$${p.unitPrice}`,
-        "Total Cost": `$${p.totalCost}`,
+        "Unit Price": `FRW ${p.unitPrice}`,
+        "Total Cost": `FRW ${p.totalCost}`,
         Status: p.status,
       };
     });
@@ -169,7 +169,7 @@ export default function FeedPage() {
     
     // Add totals row
     const totalCost = purchases.reduce((sum, p) => sum + parseFloat(p.totalCost), 0);
-    XLSX.utils.sheet_add_aoa(worksheet, [["", "", "", "", "", "TOTAL:", `$${totalCost.toFixed(2)}`]], { origin: -1 });
+    XLSX.utils.sheet_add_aoa(worksheet, [["", "", "", "", "", "TOTAL:", `FRW ${totalCost.toFixed(2)}`]], { origin: -1 });
 
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Stock Report");
@@ -361,7 +361,7 @@ export default function FeedPage() {
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Unit Cost:</span>
-                        <span className="font-medium">${type.costPerUnit}/{type.unit}</span>
+                        <span className="font-medium">FRW {type.costPerUnit}/{type.unit}</span>
                       </div>
                     </div>
                   </CardContent>
@@ -570,10 +570,10 @@ export default function FeedPage() {
                         </TableCell>
                         <TableCell>{purchase.supplier || '-'}</TableCell>
                         <TableCell className="text-right font-bold">{purchase.quantity} {type?.unit}</TableCell>
-                        <TableCell className="text-right">${purchase.unitPrice}</TableCell>
-                        <TableCell className="text-right font-bold">${purchase.totalCost}</TableCell>
+                        <TableCell className="text-right">FRW {purchase.unitPrice}</TableCell>
+                        <TableCell className="text-right font-bold">FRW {purchase.totalCost}</TableCell>
                         <TableCell className="text-right">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold ${
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold FRW {
                             purchase.status === 'approved' ? 'bg-green-100 text-green-700' : 
                             purchase.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
                           }`}>

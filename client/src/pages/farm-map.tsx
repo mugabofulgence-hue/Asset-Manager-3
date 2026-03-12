@@ -531,7 +531,7 @@ export default function FarmMapPage() {
                     {recentSalesForZone.map(s => (
                       <div key={s.id} className="flex justify-between items-center text-sm p-2 rounded-lg bg-muted/30">
                         <span className="text-muted-foreground">{format(new Date(s.date), "MMM d, yyyy")}</span>
-                        <span className="font-bold text-green-600">${parseFloat(s.totalAmount).toFixed(2)}</span>
+                        <span className="font-bold text-green-600">FRW {parseFloat(s.totalAmount).toFixed(2)}</span>
                       </div>
                     ))}
                   </div>

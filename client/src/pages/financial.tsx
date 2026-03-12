@@ -23,7 +23,7 @@ function SummaryCard({ title, value, icon: Icon, className }: any) {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium opacity-80">{title}</p>
-            <p className="text-2xl font-bold mt-1">${value?.toLocaleString()}</p>
+            <p className="text-2xl font-bold mt-1">FRW {value?.toLocaleString()}</p>
           </div>
           <div className="p-3 bg-white/20 rounded-lg">
             <Icon className="w-6 h-6" />
@@ -123,7 +123,7 @@ export default function FinancialPage() {
                     )} />
                     <div className="grid grid-cols-2 gap-4">
                       <FormField control={incomeForm.control} name="amount" render={({field}) => (
-                        <FormItem><FormLabel>Amount ($)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormItem><FormLabel>Amount (FRW)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
                       )} />
                       <FormField control={incomeForm.control} name="date" render={({field}) => (
                         <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
@@ -187,7 +187,7 @@ export default function FinancialPage() {
                           {i.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-bold text-emerald-600">${Number(i.amount).toLocaleString()}</TableCell>
+                      <TableCell className="text-right font-bold text-emerald-600">FRW {Number(i.amount).toLocaleString()}</TableCell>
                       <TableCell>
                         <Button variant="ghost" size="icon" onClick={() => deleteIncome.mutate(i.id)} disabled={deleteIncome.isPending}>
                           <Trash2 className="w-4 h-4 text-muted-foreground" />
@@ -229,7 +229,7 @@ export default function FinancialPage() {
                       <TableCell>{format(new Date(e.date), 'MMM d, yyyy')}</TableCell>
                       <TableCell className="capitalize">{e.category.replace('_', ' ')}</TableCell>
                       <TableCell>{e.notes || "-"}</TableCell>
-                      <TableCell className="text-right font-bold text-rose-600">-${Number(e.amount).toLocaleString()}</TableCell>
+                      <TableCell className="text-right font-bold text-rose-600">-FRW {Number(e.amount).toLocaleString()}</TableCell>
                     </TableRow>
                   ))}
                   {financialExpenses.length === 0 && (

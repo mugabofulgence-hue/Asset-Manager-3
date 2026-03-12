@@ -82,7 +82,7 @@ export default function Dashboard() {
         <div className="flex gap-2">
           <div className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 text-emerald-600 rounded-full text-sm font-bold border border-emerald-200">
             <DollarSign className="w-4 h-4" />
-            <span>Net Profit: ${stats?.totalProfit?.toLocaleString() ?? "0"}</span>
+            <span>Net Profit: FRW {stats?.totalProfit?.toLocaleString() ?? "0"}</span>
           </div>
           {stats?.lowStockAlerts ? (
             <div className="flex items-center gap-2 px-4 py-2 bg-destructive/10 text-destructive rounded-full text-sm font-medium animate-pulse">
@@ -109,14 +109,14 @@ export default function Dashboard() {
         />
         <StatCard 
           title="Total Sales" 
-          value={`$${stats?.totalSalesAmount?.toLocaleString() ?? "0"}`}
+          value={`FRW ${stats?.totalSalesAmount?.toLocaleString() ?? "0"}`}
           icon={DollarSign} 
           info="Total revenue from egg and bird sales."
           className="bg-gradient-to-br from-violet-50 to-violet-100 border-violet-200"
         />
         <StatCard 
           title="Total Expenses" 
-          value={`$${(Number(stats?.totalExpensesAmount || 0) + Number(stats?.totalFeedExpensesAmount || 0)).toLocaleString()}`}
+          value={`FRW ${(Number(stats?.totalExpensesAmount || 0) + Number(stats?.totalFeedExpensesAmount || 0)).toLocaleString()}`}
           icon={TrendingUp} 
           info="Combined cost of feed purchases and operating expenses."
           className="bg-gradient-to-br from-rose-50 to-rose-100 border-rose-200"
@@ -136,19 +136,19 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Gross Revenue</p>
-                <p className="text-xl font-bold text-emerald-600">${stats?.financialSummary?.grossRevenue?.toLocaleString() ?? "0"}</p>
+                <p className="text-xl font-bold text-emerald-600">FRW {stats?.financialSummary?.grossRevenue?.toLocaleString() ?? "0"}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Feed Costs</p>
-                <p className="text-xl font-bold text-rose-600">-${stats?.financialSummary?.feedExpenses?.toLocaleString() ?? "0"}</p>
+                <p className="text-xl font-bold text-rose-600">-FRW {stats?.financialSummary?.feedExpenses?.toLocaleString() ?? "0"}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Operating Expenses</p>
-                <p className="text-xl font-bold text-rose-600">-${stats?.financialSummary?.operatingExpenses?.toLocaleString() ?? "0"}</p>
+                <p className="text-xl font-bold text-rose-600">-FRW {stats?.financialSummary?.operatingExpenses?.toLocaleString() ?? "0"}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Net Profit</p>
-                <p className="text-2xl font-black text-emerald-700">${stats?.financialSummary?.netProfit?.toLocaleString() ?? "0"}</p>
+                <p className="text-2xl font-black text-emerald-700">FRW {stats?.financialSummary?.netProfit?.toLocaleString() ?? "0"}</p>
               </div>
             </div>
           </CardContent>
