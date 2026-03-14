@@ -140,7 +140,10 @@ export async function registerRoutes(
       res.status(201).json(purchase);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
-      else res.status(500).json({ message: "Internal Server Error" });
+      else {
+        console.error("feed-purchases POST error:", err);
+        res.status(500).json({ message: "Internal Server Error" });
+      }
     }
   });
 

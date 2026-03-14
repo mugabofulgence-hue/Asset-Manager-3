@@ -1,11 +1,11 @@
 import { db } from "./db";
 import { 
   users, farms, flocks, feedTypes, feedPurchases, feedConsumption, 
-  eggProduction, sales, expenses, alerts,
+  eggProduction, sales, expenses, incomes, alerts,
   type User, type Farm, type Flock, type FeedType, 
   type FeedPurchase, type FeedConsumption,
   type EggProduction, type Sale,
-  type Expense, type Alert,
+  type Expense, type Income, type Alert,
   type InsertUser
 } from "@shared/schema";
 import { eq, sum, desc, sql, and, gte, lte } from "drizzle-orm";

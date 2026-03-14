@@ -425,14 +425,36 @@ export default function FeedPage() {
                     <div className="grid grid-cols-2 gap-4">
                       <FormField
                         control={purchaseForm.control}
+                        name="feedTypeId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Feed Product</FormLabel>
+                            <Select onValueChange={(v) => field.onChange(Number(v))} value={field.value ? String(field.value) : ""}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select feed product" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {feedTypes?.map((ft) => (
+                                  <SelectItem key={ft.id} value={String(ft.id)}>{ft.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={purchaseForm.control}
                         name="feedType"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Feed Type</FormLabel>
+                            <FormLabel>Feed Category</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value || ""}>
                               <FormControl>
                                 <SelectTrigger>
-                                  <SelectValue placeholder="Select type" />
+                                  <SelectValue placeholder="Select category" />
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
@@ -446,6 +468,9 @@ export default function FeedPage() {
                           </FormItem>
                         )}
                       />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
                       <FormField
                         control={purchaseForm.control}
                         name="feedName"
