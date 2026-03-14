@@ -6,7 +6,7 @@ import type {
   InsertFeedConsumption, InsertEggProduction, InsertSale, 
   InsertExpense, InsertIncome, Income, Expense,
   Flock, FeedType, FeedPurchase, FeedConsumption, EggProduction, Sale, Alert,
-  RawMaterial, InsertRawMaterial
+  RawMaterial, InsertRawMaterial, RawMaterialPurchase, InsertRawMaterialPurchase
 } from "@shared/schema";
 
 // --- FLOCKS ---
@@ -419,6 +419,49 @@ export function useDeleteRawMaterial() {
       if (!res.ok) throw new Error("Failed to delete raw material");
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/raw-materials"] }),
+  });
+}
+
+export function useRawMaterialPurchases() {
+  return useQuery<RawMaterialPurchase[]>({
+    queryKey: ["/api/raw-material-purchases"],
+    queryFn: async () => {
+      const res = await fetch("/api/raw-material-purchases");
+      if (!res.ok) throw new Error("Failed to fetch raw material purchases");
+      return await res.json();
+    },
+  });
+}
+
+export function useCreateRawMaterialPurchase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: InsertRawMaterialPurchase) => {
+      const res = await fetch("/api/raw-material-purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to record purchase");
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/raw-material-purchases"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/raw-materials"] });
+    },
+  });
+}
+
+export function useDeleteRawMaterialPurchase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/raw-material-purchases/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete purchase");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/raw-material-purchases"] });
+    },
   });
 }
 

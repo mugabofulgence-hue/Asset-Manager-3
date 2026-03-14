@@ -315,6 +315,27 @@ export async function registerRoutes(
     res.sendStatus(204);
   });
 
+  // Raw Material Purchases
+  app.get("/api/raw-material-purchases", requireAuth, async (req, res) => {
+    const purchases = await storage.getRawMaterialPurchases();
+    res.json(purchases);
+  });
+
+  app.post("/api/raw-material-purchases", requireAuth, async (req, res) => {
+    try {
+      const purchase = await storage.createRawMaterialPurchase(req.body);
+      res.status(201).json(purchase);
+    } catch (err) {
+      console.error("raw-material-purchases POST error:", err);
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.delete("/api/raw-material-purchases/:id", requireAuth, async (req, res) => {
+    await storage.deleteRawMaterialPurchase(Number(req.params.id));
+    res.sendStatus(204);
+  });
+
   // === ALERTS ===
   app.get(api.alerts.list.path, requireAuth, async (req, res) => {
     const alerts = await storage.getAlerts();
