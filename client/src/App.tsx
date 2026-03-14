@@ -39,6 +39,7 @@ import ExpensesPage from "@/pages/expenses";
 import FinancialPage from "@/pages/financial";
 import FarmMapPage from "@/pages/farm-map";
 import ReportsPage from "@/pages/reports";
+import RawMaterialsPage from "@/pages/raw-materials";
 
 function Router() {
   return (
@@ -74,6 +75,9 @@ function Router() {
       </Route>
       <Route path="/alerts">
         {() => <ProtectedRoute component={AlertsPage} />}
+      </Route>
+      <Route path="/raw-materials">
+        {() => <ProtectedRoute component={RawMaterialsPage} />}
       </Route>
 
       <Route component={NotFound} />

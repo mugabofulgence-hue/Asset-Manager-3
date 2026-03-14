@@ -105,6 +105,13 @@ export const incomes = pgTable("incomes", {
   status: text("status").notNull().default("Paid"), // Paid, Pending
 });
 
+export const rawMaterials = pgTable("raw_materials", {
+  id: serial("id").primaryKey(),
+  materialName: text("material_name").notNull(),
+  unit: text("unit").notNull().default("kg"), // kg, liter, bag, etc.
+  currentStock: numeric("current_stock").notNull().default("0"),
+});
+
 export const alerts = pgTable("alerts", {
   id: serial("id").primaryKey(),
   type: text("type").notNull(), // low_feed, production_drop, health
@@ -141,6 +148,7 @@ export const insertEggProductionSchema = createInsertSchema(eggProduction).omit(
 export const insertSaleSchema = createInsertSchema(sales).omit({ id: true });
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true });
 export const insertIncomeSchema = createInsertSchema(incomes).omit({ id: true });
+export const insertRawMaterialSchema = createInsertSchema(rawMaterials).omit({ id: true });
 export const insertAlertSchema = createInsertSchema(alerts).omit({ id: true, createdAt: true });
 
 // === Types ===
@@ -155,4 +163,6 @@ export type EggProduction = typeof eggProduction.$inferSelect;
 export type Sale = typeof sales.$inferSelect;
 export type Expense = typeof expenses.$inferSelect;
 export type Income = typeof incomes.$inferSelect;
+export type RawMaterial = typeof rawMaterials.$inferSelect;
+export type InsertRawMaterial = z.infer<typeof insertRawMaterialSchema>;
 export type Alert = typeof alerts.$inferSelect;

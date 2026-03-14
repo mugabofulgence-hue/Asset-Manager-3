@@ -5,7 +5,8 @@ import type {
   InsertFlock, InsertFeedType, InsertFeedPurchase, 
   InsertFeedConsumption, InsertEggProduction, InsertSale, 
   InsertExpense, InsertIncome, Income, Expense,
-  Flock, FeedType, FeedPurchase, FeedConsumption, EggProduction, Sale, Alert
+  Flock, FeedType, FeedPurchase, FeedConsumption, EggProduction, Sale, Alert,
+  RawMaterial, InsertRawMaterial
 } from "@shared/schema";
 
 // --- FLOCKS ---
@@ -363,6 +364,61 @@ export function useMarkAlertRead() {
       return await res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.alerts.list.path] }),
+  });
+}
+
+// --- RAW MATERIALS ---
+export function useRawMaterials() {
+  return useQuery<RawMaterial[]>({
+    queryKey: ["/api/raw-materials"],
+    queryFn: async () => {
+      const res = await fetch("/api/raw-materials");
+      if (!res.ok) throw new Error("Failed to fetch raw materials");
+      return await res.json();
+    },
+  });
+}
+
+export function useCreateRawMaterial() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: InsertRawMaterial) => {
+      const res = await fetch("/api/raw-materials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create raw material");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/raw-materials"] }),
+  });
+}
+
+export function useUpdateRawMaterial() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertRawMaterial> }) => {
+      const res = await fetch(`/api/raw-materials/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update raw material");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/raw-materials"] }),
+  });
+}
+
+export function useDeleteRawMaterial() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/raw-materials/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete raw material");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/raw-materials"] }),
   });
 }
 

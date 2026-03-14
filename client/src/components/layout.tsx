@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { 
   LayoutDashboard, Bird, Wheat, Egg, BadgeDollarSign, 
-  Receipt, Bell, LogOut, Menu, X, Activity, DollarSign, Map, BarChart3
+  Receipt, Bell, LogOut, Menu, X, Activity, DollarSign, Map, BarChart3, FlaskConical
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/financial", label: "Financial", icon: DollarSign },
     { href: "/farm-map", label: "Farm Map", icon: Map },
     { href: "/reports", label: "Reports", icon: BarChart3 },
+    { href: "/raw-materials", label: "Raw Materials", icon: FlaskConical },
     { href: "/alerts", label: "Alerts", icon: Bell, badge: unreadAlerts > 0 ? unreadAlerts : null },
   ];
 

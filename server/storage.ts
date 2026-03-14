@@ -1,11 +1,11 @@
 import { db } from "./db";
 import { 
   users, farms, flocks, feedTypes, feedPurchases, feedConsumption, 
-  eggProduction, sales, expenses, incomes, alerts,
+  eggProduction, sales, expenses, incomes, rawMaterials, alerts,
   type User, type Farm, type Flock, type FeedType, 
   type FeedPurchase, type FeedConsumption,
   type EggProduction, type Sale,
-  type Expense, type Income, type Alert,
+  type Expense, type Income, type RawMaterial, type Alert,
   type InsertUser
 } from "@shared/schema";
 import { eq, sum, desc, sql, and, gte, lte } from "drizzle-orm";
@@ -60,6 +60,13 @@ export interface IStorage {
   createIncome(income: any): Promise<Income>;
   updateIncome(id: number, income: any): Promise<Income>;
   deleteIncome(id: number): Promise<void>;
+
+  // Raw Materials
+  getRawMaterials(): Promise<RawMaterial[]>;
+  getRawMaterial(id: number): Promise<RawMaterial | undefined>;
+  createRawMaterial(material: any): Promise<RawMaterial>;
+  updateRawMaterial(id: number, material: any): Promise<RawMaterial>;
+  deleteRawMaterial(id: number): Promise<void>;
 
   // Alerts
   getAlerts(): Promise<Alert[]>;
@@ -286,6 +293,29 @@ export class DatabaseStorage implements IStorage {
 
   async deleteIncome(id: number): Promise<void> {
     await db.delete(incomes).where(eq(incomes.id, id));
+  }
+
+  async getRawMaterials(): Promise<RawMaterial[]> {
+    return await db.select().from(rawMaterials).orderBy(rawMaterials.materialName);
+  }
+
+  async getRawMaterial(id: number): Promise<RawMaterial | undefined> {
+    const [material] = await db.select().from(rawMaterials).where(eq(rawMaterials.id, id));
+    return material;
+  }
+
+  async createRawMaterial(material: any): Promise<RawMaterial> {
+    const [newMaterial] = await db.insert(rawMaterials).values(material).returning();
+    return newMaterial;
+  }
+
+  async updateRawMaterial(id: number, update: any): Promise<RawMaterial> {
+    const [updated] = await db.update(rawMaterials).set(update).where(eq(rawMaterials.id, id)).returning();
+    return updated;
+  }
+
+  async deleteRawMaterial(id: number): Promise<void> {
+    await db.delete(rawMaterials).where(eq(rawMaterials.id, id));
   }
 
   async getAlerts(): Promise<Alert[]> {
