@@ -336,6 +336,27 @@ export async function registerRoutes(
     res.sendStatus(204);
   });
 
+  // Raw Material Usage
+  app.get("/api/raw-material-usage", requireAuth, async (req, res) => {
+    const usage = await storage.getRawMaterialUsage();
+    res.json(usage);
+  });
+
+  app.post("/api/raw-material-usage", requireAuth, async (req, res) => {
+    try {
+      const usage = await storage.createRawMaterialUsage(req.body);
+      res.status(201).json(usage);
+    } catch (err) {
+      console.error("raw-material-usage POST error:", err);
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.delete("/api/raw-material-usage/:id", requireAuth, async (req, res) => {
+    await storage.deleteRawMaterialUsage(Number(req.params.id));
+    res.sendStatus(204);
+  });
+
   // === ALERTS ===
   app.get(api.alerts.list.path, requireAuth, async (req, res) => {
     const alerts = await storage.getAlerts();

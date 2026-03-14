@@ -123,6 +123,15 @@ export const rawMaterialPurchases = pgTable("raw_material_purchases", {
   date: date("date").notNull(),
 });
 
+export const rawMaterialUsage = pgTable("raw_material_usage", {
+  id: serial("id").primaryKey(),
+  rawMaterialId: integer("raw_material_id").references(() => rawMaterials.id).notNull(),
+  materialName: text("material_name").notNull(),
+  quantityUsed: numeric("quantity_used").notNull(),
+  productionBatch: text("production_batch"),
+  date: date("date").notNull(),
+});
+
 export const alerts = pgTable("alerts", {
   id: serial("id").primaryKey(),
   type: text("type").notNull(), // low_feed, production_drop, health
@@ -161,6 +170,7 @@ export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true 
 export const insertIncomeSchema = createInsertSchema(incomes).omit({ id: true });
 export const insertRawMaterialSchema = createInsertSchema(rawMaterials).omit({ id: true });
 export const insertRawMaterialPurchaseSchema = createInsertSchema(rawMaterialPurchases).omit({ id: true });
+export const insertRawMaterialUsageSchema = createInsertSchema(rawMaterialUsage).omit({ id: true });
 export const insertAlertSchema = createInsertSchema(alerts).omit({ id: true, createdAt: true });
 
 // === Types ===
@@ -179,4 +189,6 @@ export type RawMaterial = typeof rawMaterials.$inferSelect;
 export type InsertRawMaterial = z.infer<typeof insertRawMaterialSchema>;
 export type RawMaterialPurchase = typeof rawMaterialPurchases.$inferSelect;
 export type InsertRawMaterialPurchase = z.infer<typeof insertRawMaterialPurchaseSchema>;
+export type RawMaterialUsage = typeof rawMaterialUsage.$inferSelect;
+export type InsertRawMaterialUsage = z.infer<typeof insertRawMaterialUsageSchema>;
 export type Alert = typeof alerts.$inferSelect;

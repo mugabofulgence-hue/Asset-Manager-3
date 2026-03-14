@@ -6,7 +6,8 @@ import type {
   InsertFeedConsumption, InsertEggProduction, InsertSale, 
   InsertExpense, InsertIncome, Income, Expense,
   Flock, FeedType, FeedPurchase, FeedConsumption, EggProduction, Sale, Alert,
-  RawMaterial, InsertRawMaterial, RawMaterialPurchase, InsertRawMaterialPurchase
+  RawMaterial, InsertRawMaterial, RawMaterialPurchase, InsertRawMaterialPurchase,
+  RawMaterialUsage, InsertRawMaterialUsage
 } from "@shared/schema";
 
 // --- FLOCKS ---
@@ -461,6 +462,49 @@ export function useDeleteRawMaterialPurchase() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/raw-material-purchases"] });
+    },
+  });
+}
+
+export function useRawMaterialUsage() {
+  return useQuery<RawMaterialUsage[]>({
+    queryKey: ["/api/raw-material-usage"],
+    queryFn: async () => {
+      const res = await fetch("/api/raw-material-usage");
+      if (!res.ok) throw new Error("Failed to fetch production usage");
+      return await res.json();
+    },
+  });
+}
+
+export function useCreateRawMaterialUsage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: InsertRawMaterialUsage) => {
+      const res = await fetch("/api/raw-material-usage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to record production usage");
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/raw-material-usage"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/raw-materials"] });
+    },
+  });
+}
+
+export function useDeleteRawMaterialUsage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/raw-material-usage/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete usage record");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/raw-material-usage"] });
     },
   });
 }

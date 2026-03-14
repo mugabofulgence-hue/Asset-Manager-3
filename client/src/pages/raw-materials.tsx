@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import {
   useRawMaterials, useCreateRawMaterial, useUpdateRawMaterial, useDeleteRawMaterial,
   useRawMaterialPurchases, useCreateRawMaterialPurchase, useDeleteRawMaterialPurchase,
+  useRawMaterialUsage, useCreateRawMaterialUsage, useDeleteRawMaterialUsage,
 } from "@/hooks/use-farm-data";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,9 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertRawMaterialSchema, insertRawMaterialPurchaseSchema, type RawMaterial } from "@shared/schema";
+import { insertRawMaterialSchema, insertRawMaterialPurchaseSchema, insertRawMaterialUsageSchema, type RawMaterial } from "@shared/schema";
 import { z } from "zod";
-import { Plus, Edit2, Trash2, Package, ShoppingCart } from "lucide-react";
+import { Plus, Edit2, Trash2, Package, ShoppingCart, FlaskConical } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 
@@ -37,6 +38,14 @@ const purchaseFormSchema = insertRawMaterialPurchaseSchema.extend({
 });
 type PurchaseFormValues = z.infer<typeof purchaseFormSchema>;
 
+// ── Usage form schema ─────────────────────────────────────────────────────────
+const usageFormSchema = insertRawMaterialUsageSchema.extend({
+  rawMaterialId: z.coerce.number().min(1, "Select a material"),
+  quantityUsed: z.coerce.string(),
+  date: z.string(),
+});
+type UsageFormValues = z.infer<typeof usageFormSchema>;
+
 export default function RawMaterialsPage() {
   const { data: materials, isLoading: loadingMaterials } = useRawMaterials();
   const { data: purchases, isLoading: loadingPurchases } = useRawMaterialPurchases();
@@ -45,11 +54,15 @@ export default function RawMaterialsPage() {
   const deleteMaterial = useDeleteRawMaterial();
   const createPurchase = useCreateRawMaterialPurchase();
   const deletePurchase = useDeleteRawMaterialPurchase();
+  const { data: usageRecords, isLoading: loadingUsage } = useRawMaterialUsage();
+  const createUsage = useCreateRawMaterialUsage();
+  const deleteUsage = useDeleteRawMaterialUsage();
   const { toast } = useToast();
 
   const [materialDialogOpen, setMaterialDialogOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<RawMaterial | null>(null);
   const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
+  const [usageDialogOpen, setUsageDialogOpen] = useState(false);
 
   // ── Material form ────────────────────────────────────────────────────────────
   const materialForm = useForm<MaterialFormValues>({
@@ -159,10 +172,62 @@ export default function RawMaterialsPage() {
     }
   };
 
+  // ── Usage form ───────────────────────────────────────────────────────────────
+  const usageForm = useForm<UsageFormValues>({
+    resolver: zodResolver(usageFormSchema),
+    defaultValues: {
+      rawMaterialId: 0,
+      materialName: "",
+      quantityUsed: "",
+      productionBatch: "",
+      date: new Date().toISOString().split("T")[0],
+    },
+  });
+
+  const watchedUsageMaterialId = usageForm.watch("rawMaterialId");
+
+  useEffect(() => {
+    if (watchedUsageMaterialId && materials) {
+      const mat = materials.find((m) => m.id === Number(watchedUsageMaterialId));
+      if (mat) usageForm.setValue("materialName", mat.materialName);
+    }
+  }, [watchedUsageMaterialId, materials, usageForm]);
+
+  const openAddUsage = () => {
+    usageForm.reset({
+      rawMaterialId: 0,
+      materialName: "",
+      quantityUsed: "",
+      productionBatch: "",
+      date: new Date().toISOString().split("T")[0],
+    });
+    setUsageDialogOpen(true);
+  };
+
+  const onUsageSubmit = (data: UsageFormValues) => {
+    createUsage.mutate(data, {
+      onSuccess: () => {
+        setUsageDialogOpen(false);
+        usageForm.reset();
+        toast({ title: "Usage recorded — stock decreased" });
+      },
+      onError: () => toast({ title: "Failed to record usage", variant: "destructive" }),
+    });
+  };
+
+  const handleDeleteUsage = (id: number) => {
+    if (confirm("Delete this usage record?")) {
+      deleteUsage.mutate(id, {
+        onSuccess: () => toast({ title: "Usage record deleted" }),
+      });
+    }
+  };
+
   // ── Stats ────────────────────────────────────────────────────────────────────
   const totalMaterials = materials?.length ?? 0;
   const totalPurchases = purchases?.length ?? 0;
   const totalSpend = purchases?.reduce((s, p) => s + parseFloat(p.totalCost), 0) ?? 0;
+  const totalUsed = usageRecords?.reduce((s, u) => s + parseFloat(u.quantityUsed), 0) ?? 0;
 
   return (
     <div className="p-6 space-y-6">
@@ -172,7 +237,7 @@ export default function RawMaterialsPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-6 flex items-center gap-3">
             <div className="p-3 rounded-xl bg-primary/10"><Package className="w-6 h-6 text-primary" /></div>
@@ -200,12 +265,22 @@ export default function RawMaterialsPage() {
             </div>
           </CardContent>
         </Card>
+        <Card>
+          <CardContent className="pt-6 flex items-center gap-3">
+            <div className="p-3 rounded-xl bg-orange-500/10"><FlaskConical className="w-6 h-6 text-orange-600" /></div>
+            <div>
+              <p className="text-sm text-muted-foreground">Total Quantity Used</p>
+              <p className="text-2xl font-bold" data-testid="text-total-used">{totalUsed.toLocaleString()}</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <Tabs defaultValue="inventory">
         <TabsList>
           <TabsTrigger value="inventory">Inventory</TabsTrigger>
           <TabsTrigger value="purchases">Purchase History</TabsTrigger>
+          <TabsTrigger value="usage">Production Usage</TabsTrigger>
         </TabsList>
 
         {/* ── Inventory Tab ── */}
@@ -316,7 +391,112 @@ export default function RawMaterialsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── Production Usage Tab ── */}
+        <TabsContent value="usage" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Production Usage (Sorties)</CardTitle>
+              <Button onClick={openAddUsage} data-testid="button-add-usage">
+                <Plus className="w-4 h-4 mr-2" /> Record Usage
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {loadingUsage ? (
+                <p className="text-center py-8 text-muted-foreground">Loading…</p>
+              ) : !usageRecords?.length ? (
+                <p className="text-center py-8 text-muted-foreground">No usage records yet.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Material</TableHead>
+                      <TableHead>Production Batch</TableHead>
+                      <TableHead className="text-right">Qty Used</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {usageRecords.map((u) => (
+                      <TableRow key={u.id} data-testid={`row-usage-${u.id}`}>
+                        <TableCell>{format(new Date(u.date), "MMM d, yyyy")}</TableCell>
+                        <TableCell className="font-medium">{u.materialName}</TableCell>
+                        <TableCell>{u.productionBatch || "-"}</TableCell>
+                        <TableCell className="text-right">{parseFloat(u.quantityUsed).toLocaleString()}</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDeleteUsage(u.id)} data-testid={`button-delete-usage-${u.id}`}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
+
+      {/* ── Record Usage Dialog ── */}
+      <Dialog open={usageDialogOpen} onOpenChange={(open) => {
+        setUsageDialogOpen(open);
+        if (!open) usageForm.reset();
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record Production Usage</DialogTitle>
+          </DialogHeader>
+          <Form {...usageForm}>
+            <form onSubmit={usageForm.handleSubmit(onUsageSubmit)} className="space-y-4">
+              <FormField control={usageForm.control} name="rawMaterialId" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Material</FormLabel>
+                  <FormControl>
+                    <select {...field} className="w-full border rounded-md px-3 py-2 text-sm bg-background" data-testid="select-usage-material">
+                      <option value={0}>Select material…</option>
+                      {materials?.map((m) => (
+                        <option key={m.id} value={m.id}>{m.materialName} (stock: {parseFloat(m.currentStock).toLocaleString()} {m.unit})</option>
+                      ))}
+                    </select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField control={usageForm.control} name="quantityUsed" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Quantity Used</FormLabel>
+                    <FormControl><Input type="number" step="0.01" placeholder="0" {...field} data-testid="input-usage-quantity" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={usageForm.control} name="date" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Date</FormLabel>
+                    <FormControl><Input type="date" {...field} data-testid="input-usage-date" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+              <FormField control={usageForm.control} name="productionBatch" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Production Batch (optional)</FormLabel>
+                  <FormControl><Input placeholder="e.g. Batch-2024-01" {...field} value={field.value ?? ""} data-testid="input-usage-batch" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setUsageDialogOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={createUsage.isPending} data-testid="button-submit-usage">
+                  {createUsage.isPending ? "Saving…" : "Record Usage"}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Add/Edit Material Dialog ── */}
       <Dialog open={materialDialogOpen} onOpenChange={(open) => {
