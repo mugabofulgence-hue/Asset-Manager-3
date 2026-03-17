@@ -234,6 +234,33 @@ export function useCreateEggProduction() {
   });
 }
 
+export function useUpdateEggProduction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertEggProduction> }) => {
+      const res = await fetch(`/api/eggs/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update egg production");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.eggs.list.path] }),
+  });
+}
+
+export function useDeleteEggProduction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/eggs/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete egg production record");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.eggs.list.path] }),
+  });
+}
+
 // --- SALES ---
 export function useSales() {
   return useQuery<Sale[]>({

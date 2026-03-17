@@ -43,6 +43,8 @@ export interface IStorage {
   // Eggs
   getEggProduction(): Promise<EggProduction[]>;
   createEggProduction(production: any): Promise<EggProduction>;
+  updateEggProduction(id: number, data: any): Promise<EggProduction>;
+  deleteEggProduction(id: number): Promise<void>;
   getEggStock(flockId?: number): Promise<number>;
   getEggProductionToday(): Promise<number>;
 
@@ -225,6 +227,15 @@ export class DatabaseStorage implements IStorage {
   async createEggProduction(production: any): Promise<EggProduction> {
     const [newProduction] = await db.insert(eggProduction).values(production).returning();
     return newProduction;
+  }
+
+  async updateEggProduction(id: number, data: any): Promise<EggProduction> {
+    const [updated] = await db.update(eggProduction).set(data).where(eq(eggProduction.id, id)).returning();
+    return updated;
+  }
+
+  async deleteEggProduction(id: number): Promise<void> {
+    await db.delete(eggProduction).where(eq(eggProduction.id, id));
   }
 
   async getEggStock(flockId?: number): Promise<number> {

@@ -209,12 +209,31 @@ export async function registerRoutes(
     try {
       const input = api.eggs.create.input.parse(req.body);
       const production = await storage.createEggProduction(input);
-      // Could check for production drop here
       await checkAlerts();
       res.status(201).json(production);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
       else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.put("/api/eggs/:id", requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const updated = await storage.updateEggProduction(id, req.body);
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.delete("/api/eggs/:id", requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      await storage.deleteEggProduction(id);
+      res.status(204).send();
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
     }
   });
 
