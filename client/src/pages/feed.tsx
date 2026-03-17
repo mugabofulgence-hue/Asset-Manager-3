@@ -1,4 +1,4 @@
-import { useFeedTypes, useCreateFeedType, useFeedPurchases, useCreateFeedPurchase, useUpdateFeedPurchase, useDeleteFeedPurchase, useApproveFeedPurchase, useFeedStockSummary } from "@/hooks/use-farm-data";
+import { useFeedTypes, useCreateFeedType, useFeedPurchases, useCreateFeedPurchase, useUpdateFeedPurchase, useDeleteFeedPurchase, useApproveFeedPurchase, useFeedStockSummary, useFeedConsumption, useCreateFeedConsumption, useDeleteFeedConsumption, useFlocks } from "@/hooks/use-farm-data";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertFeedTypeSchema, insertFeedPurchaseSchema, type FeedPurchase } from "@shared/schema";
+import { insertFeedTypeSchema, insertFeedPurchaseSchema, insertFeedConsumptionSchema, type FeedPurchase } from "@shared/schema";
 import { Plus, Wheat, ShoppingCart, Edit2, Trash2, CheckCircle, XCircle, Printer, FileSpreadsheet } from "lucide-react";
 import * as XLSX from "xlsx";
 import { z } from "zod";
@@ -22,15 +22,20 @@ export default function FeedPage() {
   const { data: feedTypes } = useFeedTypes();
   const { data: purchases } = useFeedPurchases();
   const { data: stockSummary } = useFeedStockSummary();
+  const { data: consumption } = useFeedConsumption();
+  const { data: flocks } = useFlocks();
   const createType = useCreateFeedType();
   const createPurchase = useCreateFeedPurchase();
   const updatePurchase = useUpdateFeedPurchase();
   const deletePurchase = useDeleteFeedPurchase();
   const approvePurchase = useApproveFeedPurchase();
+  const createConsumption = useCreateFeedConsumption();
+  const deleteConsumption = useDeleteFeedConsumption();
   const { user } = useAuth();
   const { toast } = useToast();
   const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState<FeedPurchase | null>(null);
+  const [feedOutDialogOpen, setFeedOutDialogOpen] = useState(false);
 
   // --- Type Form ---
   const typeForm = useForm({
@@ -188,6 +193,40 @@ export default function FeedPage() {
     XLSX.writeFile(workbook, `Stock_Report_${dateStr}.xlsx`);
   };
 
+  // --- Feed Out Form ---
+  const feedOutForm = useForm({
+    resolver: zodResolver(insertFeedConsumptionSchema.extend({
+      flockId: z.coerce.number().min(1, "Select a flock"),
+      feedTypeId: z.coerce.number().min(1, "Select a feed type"),
+      quantity: z.coerce.number().min(1, "Must be at least 1"),
+    })),
+    defaultValues: {
+      flockId: 0,
+      feedTypeId: 0,
+      quantity: 0,
+      date: new Date().toISOString().split("T")[0],
+    },
+  });
+
+  const onFeedOutSubmit = (data: any) => {
+    createConsumption.mutate(data, {
+      onSuccess: () => {
+        setFeedOutDialogOpen(false);
+        feedOutForm.reset();
+        toast({ title: "Feed out recorded — stock updated" });
+      },
+      onError: () => toast({ title: "Failed to record feed out", variant: "destructive" }),
+    });
+  };
+
+  const handleDeleteConsumption = (id: number) => {
+    if (confirm("Delete this feed out record?")) {
+      deleteConsumption.mutate(id, {
+        onSuccess: () => toast({ title: "Feed out record deleted" }),
+      });
+    }
+  };
+
   const isAdminOrManager = user?.role === 'admin' || user?.role === 'manager';
 
   return (
@@ -198,9 +237,10 @@ export default function FeedPage() {
       </div>
 
       <Tabs defaultValue="inventory" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-8">
+        <TabsList className="grid w-full grid-cols-3 max-w-[560px] mb-8">
           <TabsTrigger value="inventory">Inventory Types</TabsTrigger>
           <TabsTrigger value="purchases">Purchase History</TabsTrigger>
+          <TabsTrigger value="feedout">Feed Out</TabsTrigger>
         </TabsList>
 
         <TabsContent value="inventory" className="space-y-6">
@@ -633,7 +673,164 @@ export default function FeedPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── Feed Out Tab ── */}
+        <TabsContent value="feedout" className="space-y-6">
+          <div className="flex justify-end">
+            <Button onClick={() => {
+              feedOutForm.reset({
+                flockId: 0,
+                feedTypeId: 0,
+                quantity: 0,
+                date: new Date().toISOString().split("T")[0],
+              });
+              setFeedOutDialogOpen(true);
+            }} data-testid="button-add-feed-out">
+              <Plus className="w-4 h-4 mr-2" /> Record Feed Out
+            </Button>
+          </div>
+
+          {/* Summary strip */}
+          {consumption && consumption.length > 0 && (
+            <div className="grid grid-cols-2 gap-4 mb-2">
+              <Card className="bg-orange-50 dark:bg-orange-950/30 border-orange-200">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Total Records</p>
+                  <p className="text-2xl font-bold mt-1">{consumption.length}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-red-50 dark:bg-red-950/30 border-red-200">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Total Fed Out (kg)</p>
+                  <p className="text-2xl font-bold mt-1 text-red-600">
+                    {consumption.reduce((s, c) => s + c.quantity, 0).toLocaleString()}
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          <Card className="shadow-lg border-none">
+            <CardHeader>
+              <CardTitle>Feed Out History</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!consumption?.length ? (
+                <p className="text-center py-8 text-muted-foreground">No feed out records yet.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Flock</TableHead>
+                      <TableHead>Feed Type</TableHead>
+                      <TableHead className="text-right">Quantity (kg)</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {consumption.map((c) => (
+                      <TableRow key={c.id} data-testid={`row-feedout-${c.id}`}>
+                        <TableCell>{format(new Date(c.date), "MMM d, yyyy")}</TableCell>
+                        <TableCell>{flocks?.find((f) => f.id === c.flockId)?.name ?? "-"}</TableCell>
+                        <TableCell>{feedTypes?.find((t) => t.id === c.feedTypeId)?.name ?? "-"}</TableCell>
+                        <TableCell className="text-right font-bold">{c.quantity.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive"
+                            onClick={() => handleDeleteConsumption(c.id)}
+                            data-testid={`button-delete-feedout-${c.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
+
+      {/* ── Feed Out Dialog ── */}
+      <Dialog open={feedOutDialogOpen} onOpenChange={(open) => {
+        setFeedOutDialogOpen(open);
+        if (!open) feedOutForm.reset();
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record Feed Out</DialogTitle>
+          </DialogHeader>
+          <Form {...feedOutForm}>
+            <form onSubmit={feedOutForm.handleSubmit(onFeedOutSubmit)} className="space-y-4">
+              <FormField control={feedOutForm.control} name="date" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Date</FormLabel>
+                  <FormControl><Input type="date" {...field} data-testid="input-feedout-date" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={feedOutForm.control} name="flockId" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Flock</FormLabel>
+                  <Select onValueChange={(v) => field.onChange(Number(v))} value={field.value ? String(field.value) : ""}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-feedout-flock">
+                        <SelectValue placeholder="Select flock" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {flocks?.map((f) => (
+                        <SelectItem key={f.id} value={String(f.id)}>{f.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={feedOutForm.control} name="feedTypeId" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Feed Type</FormLabel>
+                  <Select onValueChange={(v) => field.onChange(Number(v))} value={field.value ? String(field.value) : ""}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-feedout-type">
+                        <SelectValue placeholder="Select feed type" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {stockSummary?.map((s: any) => (
+                        <SelectItem key={s.id} value={String(s.id)}>
+                          {s.name} — stock: {s.stockBalance} {s.unit}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={feedOutForm.control} name="quantity" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Quantity (kg)</FormLabel>
+                  <FormControl>
+                    <Input type="number" min="1" {...field} data-testid="input-feedout-quantity" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setFeedOutDialogOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={createConsumption.isPending} data-testid="button-submit-feedout">
+                  {createConsumption.isPending ? "Saving…" : "Record Feed Out"}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

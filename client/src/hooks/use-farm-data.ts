@@ -202,7 +202,24 @@ export function useCreateFeedConsumption() {
       if (!res.ok) throw new Error("Failed to log consumption");
       return await res.json();
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.consumption.list.path] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.feed.consumption.list.path] });
+      queryClient.invalidateQueries({ queryKey: ["/api/feed/stock-summary"] });
+    },
+  });
+}
+
+export function useDeleteFeedConsumption() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/feed/consumption/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete consumption record");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.feed.consumption.list.path] });
+      queryClient.invalidateQueries({ queryKey: ["/api/feed/stock-summary"] });
+    },
   });
 }
 

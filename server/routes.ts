@@ -181,11 +181,21 @@ export async function registerRoutes(
     try {
       const input = api.feed.consumption.create.input.parse(req.body);
       const consumption = await storage.createFeedConsumption(input);
-      await checkAlerts(); // Check stock after consumption
+      await checkAlerts();
       res.status(201).json(consumption);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
       else res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.delete("/api/feed/consumption/:id", requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      await storage.deleteFeedConsumption(id);
+      res.status(204).send();
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
     }
   });
 

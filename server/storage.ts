@@ -37,6 +37,7 @@ export interface IStorage {
   deleteFeedPurchase(id: number): Promise<void>;
   getFeedConsumption(): Promise<FeedConsumption[]>;
   createFeedConsumption(consumption: any): Promise<FeedConsumption>;
+  deleteFeedConsumption(id: number): Promise<void>;
   getFeedStock(feedTypeId: number): Promise<number>;
   getAllFeedStockSummary(): Promise<Array<FeedType & { stockBalance: number; isLowStock: boolean; isCriticalStock: boolean }>>;
 
@@ -191,6 +192,10 @@ export class DatabaseStorage implements IStorage {
   async createFeedConsumption(consumption: any): Promise<FeedConsumption> {
     const [newConsumption] = await db.insert(feedConsumption).values(consumption).returning();
     return newConsumption;
+  }
+
+  async deleteFeedConsumption(id: number): Promise<void> {
+    await db.delete(feedConsumption).where(eq(feedConsumption.id, id));
   }
 
   async getFeedStock(feedTypeId: number): Promise<number> {
