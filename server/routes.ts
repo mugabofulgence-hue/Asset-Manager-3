@@ -264,6 +264,26 @@ export async function registerRoutes(
     }
   });
 
+  app.put("/api/sales/:id", requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const updated = await storage.updateSale(id, req.body);
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.delete("/api/sales/:id", requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      await storage.deleteSale(id);
+      res.status(204).send();
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
   // === EXPENSES ===
   app.get(api.expenses.list.path, requireAuth, async (req, res) => {
     const expenses = await storage.getExpenses();

@@ -306,6 +306,33 @@ export function useCreateSale() {
   });
 }
 
+export function useUpdateSale() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertSale> }) => {
+      const res = await fetch(`/api/sales/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update sale");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.sales.list.path] }),
+  });
+}
+
+export function useDeleteSale() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/sales/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete sale");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.sales.list.path] }),
+  });
+}
+
 // --- EXPENSES ---
 export function useExpenses() {
   return useQuery<Expense[]>({

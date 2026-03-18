@@ -53,6 +53,8 @@ export interface IStorage {
   getSales(): Promise<Sale[]>;
   getRecentSales(): Promise<number>;
   createSale(sale: any): Promise<Sale>;
+  updateSale(id: number, data: any): Promise<Sale>;
+  deleteSale(id: number): Promise<void>;
 
   // Expenses
   getExpenses(): Promise<Expense[]>;
@@ -294,6 +296,15 @@ export class DatabaseStorage implements IStorage {
   async createSale(sale: any): Promise<Sale> {
     const [newSale] = await db.insert(sales).values(sale).returning();
     return newSale;
+  }
+
+  async updateSale(id: number, data: any): Promise<Sale> {
+    const [updated] = await db.update(sales).set(data).where(eq(sales.id, id)).returning();
+    return updated;
+  }
+
+  async deleteSale(id: number): Promise<void> {
+    await db.delete(sales).where(eq(sales.id, id));
   }
 
   async getExpenses(): Promise<Expense[]> {
