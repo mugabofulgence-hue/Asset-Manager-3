@@ -37,6 +37,10 @@ const formSchema = insertSaleSchema.extend({
 });
 type FormValues = z.infer<typeof formSchema>;
 
+function todayLocal() {
+  return format(new Date(), "yyyy-MM-dd");
+}
+
 export default function SalesPage() {
   const { data: sales } = useSales();
   const { data: flocks } = useFlocks();
@@ -52,7 +56,7 @@ export default function SalesPage() {
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
       flockId: null,
       quantity: 0,
       pricePerUnit: "0",
@@ -72,7 +76,7 @@ export default function SalesPage() {
   const openAdd = () => {
     setEditingRecord(null);
     form.reset({
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
       flockId: null,
       quantity: 0,
       pricePerUnit: "0",
