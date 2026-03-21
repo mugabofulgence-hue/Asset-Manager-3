@@ -41,6 +41,11 @@ function todayLocal() {
   return format(new Date(), "yyyy-MM-dd");
 }
 
+function parseLocalDate(dateStr: string) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 export default function SalesPage() {
   const { data: sales } = useSales();
   const { data: flocks } = useFlocks();
@@ -137,7 +142,7 @@ export default function SalesPage() {
   const exportToExcel = () => {
     if (!sales?.length) return;
     const rows = sales.map((s) => ({
-      Date: format(new Date(s.date), "MMM d, yyyy"),
+      Date: format(parseLocalDate(s.date), "MMM d, yyyy"),
       Product: PRODUCT_TYPES.find((t) => t.value === s.type)?.label ?? s.type,
       Flock: flocks?.find((f) => f.id === s.flockId)?.name ?? "-",
       Buyer: s.buyer ?? "-",
@@ -248,7 +253,7 @@ export default function SalesPage() {
                   <TableBody>
                     {sales.map((s) => (
                       <TableRow key={s.id} data-testid={`row-sale-${s.id}`}>
-                        <TableCell>{format(new Date(s.date), "MMM d, yyyy")}</TableCell>
+                        <TableCell>{format(parseLocalDate(s.date), "MMM d, yyyy")}</TableCell>
                         <TableCell>
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${TYPE_COLORS[s.type] ?? "bg-gray-100 text-gray-800"}`}>
                             {PRODUCT_TYPES.find((t) => t.value === s.type)?.label ?? s.type}
