@@ -28,14 +28,27 @@ export function useAuth() {
       });
 
       if (!res.ok) {
-        if (res.status === 401) throw new Error("Invalid username or password");
-        throw new Error("Login failed");
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || (res.status === 401 ? "Invalid username or password" : "Login failed"));
       }
       return api.auth.login.responses[200].parse(await res.json());
     },
     onSuccess: (data) => {
       queryClient.setQueryData([api.auth.me.path], data);
       setLocation("/");
+    },
+  });
+
+  const registerMutation = useMutation({
+    mutationFn: async (data: { username: string; password: string; name: string }) => {
+      const res = await fetch('/api/register', {
+        method: 'POST',
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.message || "Registration failed");
+      return body;
     },
   });
 
@@ -57,6 +70,7 @@ export function useAuth() {
     isLoading,
     error,
     loginMutation,
+    registerMutation,
     logoutMutation,
   };
 }

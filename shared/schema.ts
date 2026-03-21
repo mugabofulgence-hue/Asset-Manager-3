@@ -12,12 +12,15 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   role: text("role").notNull().default("viewer"), // admin, manager, viewer
   name: text("name"),
+  status: text("status").notNull().default("pending"), // pending, active, suspended
+  accountExpiresAt: timestamp("account_expires_at"),
 });
 
 export const farms = pgTable("farms", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   location: text("location"),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const flocks = pgTable("flocks", {
@@ -26,9 +29,10 @@ export const flocks = pgTable("flocks", {
   name: text("name").notNull(),
   birdCount: integer("bird_count").notNull().default(0),
   breed: text("breed"),
-  startDate: date("start_date"), // YYYY-MM-DD
+  startDate: date("start_date"),
   status: text("status").notNull().default("pending"), // pending, approved, rejected
   approvedBy: integer("approved_by").references(() => users.id),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const feedTypes = pgTable("feed_types", {
@@ -39,14 +43,15 @@ export const feedTypes = pgTable("feed_types", {
   minimumStockLevel: integer("minimum_stock_level").notNull().default(50),
   costPerUnit: numeric("cost_per_unit").notNull().default("0"),
   leadTimeDays: integer("lead_time_days").default(3),
-  category: text("category"), // Starter, Grower, Layer, Ingredient
+  category: text("category"),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const feedPurchases = pgTable("feed_purchases", {
   id: serial("id").primaryKey(),
   feedTypeId: integer("feed_type_id").references(() => feedTypes.id).notNull(),
-  feedName: text("feed_name"), // e.g., Brand X Broiler
-  quantity: numeric("quantity").notNull(), // in kg/bags
+  feedName: text("feed_name"),
+  quantity: numeric("quantity").notNull(),
   unitPrice: numeric("unit_price").notNull(),
   totalCost: numeric("total_cost").notNull(),
   supplier: text("supplier"),
@@ -54,45 +59,50 @@ export const feedPurchases = pgTable("feed_purchases", {
   batchNo: text("batch_no"),
   expiryDate: date("expiry_date"),
   storageLocation: text("storage_location"),
-  status: text("status").notNull().default("pending"), // pending, approved, rejected
+  status: text("status").notNull().default("pending"),
   approvedBy: integer("approved_by").references(() => users.id),
-  feedType: text("feed_type"), // Starter, Grower, Layer, Ingredient
+  feedType: text("feed_type"),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const feedConsumption = pgTable("feed_consumption", {
   id: serial("id").primaryKey(),
   flockId: integer("flock_id").references(() => flocks.id).notNull(),
   feedTypeId: integer("feed_type_id").references(() => feedTypes.id).notNull(),
-  quantity: integer("quantity").notNull(), // in kg
+  quantity: integer("quantity").notNull(),
   date: date("date").notNull(),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const eggProduction = pgTable("egg_production", {
   id: serial("id").primaryKey(),
   flockId: integer("flock_id").references(() => flocks.id).notNull(),
   date: date("date").notNull(),
-  quantity: integer("quantity").notNull(), // eggs produced
+  quantity: integer("quantity").notNull(),
   damaged: integer("damaged").default(0),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const sales = pgTable("sales", {
   id: serial("id").primaryKey(),
   date: date("date").notNull(),
-  flockId: integer("flock_id").references(() => flocks.id), // optional if general sale
-  quantity: integer("quantity").notNull(), // eggs sold
+  flockId: integer("flock_id").references(() => flocks.id),
+  quantity: integer("quantity").notNull(),
   pricePerUnit: numeric("price_per_unit").notNull(),
   totalAmount: numeric("total_amount").notNull(),
   buyer: text("buyer"),
-  type: text("type").default("eggs"), // eggs, chicken, manure
+  type: text("type").default("eggs"),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const expenses = pgTable("expenses", {
   id: serial("id").primaryKey(),
   date: date("date").notNull(),
-  category: text("category").notNull(), // feed, labor, medicine, utility, chicks_purchase
+  category: text("category").notNull(),
   amount: numeric("amount").notNull(),
   notes: text("notes"),
   farmId: integer("farm_id").references(() => farms.id),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const incomes = pgTable("incomes", {
@@ -101,15 +111,17 @@ export const incomes = pgTable("incomes", {
   amount: numeric("amount").notNull(),
   date: date("date").notNull(),
   description: text("description"),
-  category: text("category").notNull(), // Egg Sales, Broiler Sales, By-products, Other
-  status: text("status").notNull().default("Paid"), // Paid, Pending
+  category: text("category").notNull(),
+  status: text("status").notNull().default("Paid"),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const rawMaterials = pgTable("raw_materials", {
   id: serial("id").primaryKey(),
   materialName: text("material_name").notNull(),
-  unit: text("unit").notNull().default("kg"), // kg, liter, bag, etc.
+  unit: text("unit").notNull().default("kg"),
   currentStock: numeric("current_stock").notNull().default("0"),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const rawMaterialPurchases = pgTable("raw_material_purchases", {
@@ -121,6 +133,7 @@ export const rawMaterialPurchases = pgTable("raw_material_purchases", {
   totalCost: numeric("total_cost").notNull(),
   supplier: text("supplier"),
   date: date("date").notNull(),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const rawMaterialUsage = pgTable("raw_material_usage", {
@@ -130,15 +143,17 @@ export const rawMaterialUsage = pgTable("raw_material_usage", {
   quantityUsed: numeric("quantity_used").notNull(),
   productionBatch: text("production_batch"),
   date: date("date").notNull(),
+  userId: integer("user_id").references(() => users.id),
 });
 
 export const alerts = pgTable("alerts", {
   id: serial("id").primaryKey(),
-  type: text("type").notNull(), // low_feed, production_drop, health
+  type: text("type").notNull(),
   message: text("message").notNull(),
-  severity: text("severity").default("medium"), // low, medium, high
+  severity: text("severity").default("medium"),
   isRead: boolean("is_read").default(false),
   createdAt: timestamp("created_at").defaultNow(),
+  userId: integer("user_id").references(() => users.id),
 });
 
 

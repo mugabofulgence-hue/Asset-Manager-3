@@ -8,103 +8,111 @@ import {
   type Expense, type Income, type RawMaterial, type RawMaterialPurchase, type RawMaterialUsage, type Alert,
   type InsertUser
 } from "@shared/schema";
-import { eq, sum, desc, sql, and, gte, lte } from "drizzle-orm";
+import { eq, sum, desc, sql, and, gte, isNull, or } from "drizzle-orm";
 
 export interface IStorage {
   // User
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
+  updateUser(id: number, data: Partial<User>): Promise<User>;
 
   // Farm
-  getFarms(): Promise<Farm[]>;
+  getFarms(userId?: number): Promise<Farm[]>;
   createFarm(farm: any): Promise<Farm>;
 
   // Flock
-  getFlocks(): Promise<Flock[]>;
+  getFlocks(userId?: number): Promise<Flock[]>;
   getFlock(id: number): Promise<Flock | undefined>;
   createFlock(flock: any): Promise<Flock>;
   updateFlock(id: number, flock: any): Promise<Flock>;
   deleteFlock(id: number): Promise<void>;
 
   // Feed
-  getFeedTypes(): Promise<FeedType[]>;
+  getFeedTypes(userId?: number): Promise<FeedType[]>;
   createFeedType(feedType: any): Promise<FeedType>;
-  getFeedPurchases(): Promise<FeedPurchase[]>;
+  getFeedPurchases(userId?: number): Promise<FeedPurchase[]>;
   getFeedPurchase(id: number): Promise<FeedPurchase | undefined>;
   createFeedPurchase(purchase: any): Promise<FeedPurchase>;
   updateFeedPurchase(id: number, purchase: any): Promise<FeedPurchase>;
   deleteFeedPurchase(id: number): Promise<void>;
-  getFeedConsumption(): Promise<FeedConsumption[]>;
+  getFeedConsumption(userId?: number): Promise<FeedConsumption[]>;
   createFeedConsumption(consumption: any): Promise<FeedConsumption>;
   deleteFeedConsumption(id: number): Promise<void>;
-  getFeedStock(feedTypeId: number): Promise<number>;
-  getAllFeedStockSummary(): Promise<Array<FeedType & { stockBalance: number; isLowStock: boolean; isCriticalStock: boolean }>>;
+  getFeedStock(feedTypeId: number, userId?: number): Promise<number>;
+  getAllFeedStockSummary(userId?: number): Promise<Array<FeedType & { stockBalance: number; isLowStock: boolean; isCriticalStock: boolean }>>;
 
   // Eggs
-  getEggProduction(): Promise<EggProduction[]>;
+  getEggProduction(userId?: number): Promise<EggProduction[]>;
   createEggProduction(production: any): Promise<EggProduction>;
   updateEggProduction(id: number, data: any): Promise<EggProduction>;
   deleteEggProduction(id: number): Promise<void>;
-  getEggStock(flockId?: number): Promise<number>;
-  getEggProductionToday(): Promise<number>;
+  getEggStock(flockId?: number, userId?: number): Promise<number>;
+  getEggProductionToday(userId?: number): Promise<number>;
 
   // Sales
-  getSales(): Promise<Sale[]>;
-  getRecentSales(): Promise<number>;
+  getSales(userId?: number): Promise<Sale[]>;
+  getRecentSales(userId?: number): Promise<number>;
   createSale(sale: any): Promise<Sale>;
   updateSale(id: number, data: any): Promise<Sale>;
   deleteSale(id: number): Promise<void>;
 
   // Expenses
-  getExpenses(): Promise<Expense[]>;
+  getExpenses(userId?: number): Promise<Expense[]>;
   createExpense(expense: any): Promise<Expense>;
   updateExpense(id: number, data: any): Promise<Expense>;
   deleteExpense(id: number): Promise<void>;
 
   // Income
-  getIncomes(): Promise<Income[]>;
+  getIncomes(userId?: number): Promise<Income[]>;
   createIncome(income: any): Promise<Income>;
   updateIncome(id: number, income: any): Promise<Income>;
   deleteIncome(id: number): Promise<void>;
 
   // Raw Materials
-  getRawMaterials(): Promise<RawMaterial[]>;
+  getRawMaterials(userId?: number): Promise<RawMaterial[]>;
   getRawMaterial(id: number): Promise<RawMaterial | undefined>;
   createRawMaterial(material: any): Promise<RawMaterial>;
   updateRawMaterial(id: number, material: any): Promise<RawMaterial>;
   deleteRawMaterial(id: number): Promise<void>;
 
   // Raw Material Purchases
-  getRawMaterialPurchases(): Promise<RawMaterialPurchase[]>;
+  getRawMaterialPurchases(userId?: number): Promise<RawMaterialPurchase[]>;
   createRawMaterialPurchase(purchase: any): Promise<RawMaterialPurchase>;
   deleteRawMaterialPurchase(id: number): Promise<void>;
 
   // Raw Material Usage
-  getRawMaterialUsage(): Promise<RawMaterialUsage[]>;
+  getRawMaterialUsage(userId?: number): Promise<RawMaterialUsage[]>;
   createRawMaterialUsage(usage: any): Promise<RawMaterialUsage>;
   deleteRawMaterialUsage(id: number): Promise<void>;
 
   // Alerts
-  getAlerts(): Promise<Alert[]>;
-  getUnreadAlertsCount(): Promise<number>;
+  getAlerts(userId?: number): Promise<Alert[]>;
+  getUnreadAlertsCount(userId?: number): Promise<number>;
   createAlert(alert: any): Promise<Alert>;
   markAlertRead(id: number): Promise<Alert>;
-  getExistingAlert(type: string, message: string): Promise<Alert | undefined>;
+  getExistingAlert(type: string, message: string, userId?: number): Promise<Alert | undefined>;
   
   // Stats
-  getTotalBirds(): Promise<number>;
-  getTotalEggProduction(): Promise<number>;
-  getTotalSalesAmount(): Promise<number>;
-  getTotalExpensesAmount(): Promise<number>;
-  getTotalIncomesAmount(): Promise<number>;
-  getTotalFeedExpensesAmount(): Promise<number>;
-  getFinancialSummary(days?: number): Promise<{
+  getTotalBirds(userId?: number): Promise<number>;
+  getTotalEggProduction(userId?: number): Promise<number>;
+  getTotalSalesAmount(userId?: number): Promise<number>;
+  getTotalExpensesAmount(userId?: number): Promise<number>;
+  getTotalIncomesAmount(userId?: number): Promise<number>;
+  getTotalFeedExpensesAmount(userId?: number): Promise<number>;
+  getFinancialSummary(days?: number, userId?: number): Promise<{
     grossRevenue: number;
     feedExpenses: number;
     operatingExpenses: number;
     netProfit: number;
   }>;
+}
+
+// Helper: build userId filter condition
+function userFilter(table: any, userId?: number) {
+  if (userId === undefined) return undefined;
+  return or(eq(table.userId, userId), isNull(table.userId));
 }
 
 export class DatabaseStorage implements IStorage {
@@ -123,7 +131,18 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getFarms(): Promise<Farm[]> {
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(users.username);
+  }
+
+  async updateUser(id: number, data: Partial<User>): Promise<User> {
+    const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return updated;
+  }
+
+  async getFarms(userId?: number): Promise<Farm[]> {
+    const filter = userFilter(farms, userId);
+    if (filter) return await db.select().from(farms).where(filter);
     return await db.select().from(farms);
   }
 
@@ -132,7 +151,9 @@ export class DatabaseStorage implements IStorage {
     return newFarm;
   }
 
-  async getFlocks(): Promise<Flock[]> {
+  async getFlocks(userId?: number): Promise<Flock[]> {
+    const filter = userFilter(flocks, userId);
+    if (filter) return await db.select().from(flocks).where(filter);
     return await db.select().from(flocks);
   }
 
@@ -155,7 +176,9 @@ export class DatabaseStorage implements IStorage {
     await db.delete(flocks).where(eq(flocks.id, id));
   }
 
-  async getFeedTypes(): Promise<FeedType[]> {
+  async getFeedTypes(userId?: number): Promise<FeedType[]> {
+    const filter = userFilter(feedTypes, userId);
+    if (filter) return await db.select().from(feedTypes).where(filter);
     return await db.select().from(feedTypes);
   }
 
@@ -164,7 +187,9 @@ export class DatabaseStorage implements IStorage {
     return newType;
   }
 
-  async getFeedPurchases(): Promise<FeedPurchase[]> {
+  async getFeedPurchases(userId?: number): Promise<FeedPurchase[]> {
+    const filter = userFilter(feedPurchases, userId);
+    if (filter) return await db.select().from(feedPurchases).where(filter).orderBy(desc(feedPurchases.date));
     return await db.select().from(feedPurchases).orderBy(desc(feedPurchases.date));
   }
 
@@ -187,7 +212,9 @@ export class DatabaseStorage implements IStorage {
     await db.delete(feedPurchases).where(eq(feedPurchases.id, id));
   }
 
-  async getFeedConsumption(): Promise<FeedConsumption[]> {
+  async getFeedConsumption(userId?: number): Promise<FeedConsumption[]> {
+    const filter = userFilter(feedConsumption, userId);
+    if (filter) return await db.select().from(feedConsumption).where(filter).orderBy(desc(feedConsumption.date));
     return await db.select().from(feedConsumption).orderBy(desc(feedConsumption.date));
   }
 
@@ -200,24 +227,32 @@ export class DatabaseStorage implements IStorage {
     await db.delete(feedConsumption).where(eq(feedConsumption.id, id));
   }
 
-  async getFeedStock(feedTypeId: number): Promise<number> {
+  async getFeedStock(feedTypeId: number, userId?: number): Promise<number> {
+    const purchaseFilter = userId !== undefined
+      ? and(eq(feedPurchases.feedTypeId, feedTypeId), or(eq(feedPurchases.userId, userId), isNull(feedPurchases.userId)))
+      : eq(feedPurchases.feedTypeId, feedTypeId);
+
+    const consumptionFilter = userId !== undefined
+      ? and(eq(feedConsumption.feedTypeId, feedTypeId), or(eq(feedConsumption.userId, userId), isNull(feedConsumption.userId)))
+      : eq(feedConsumption.feedTypeId, feedTypeId);
+
     const [purchased] = await db.select({ value: sum(feedPurchases.quantity) })
       .from(feedPurchases)
-      .where(eq(feedPurchases.feedTypeId, feedTypeId));
+      .where(purchaseFilter);
     
     const [consumed] = await db.select({ value: sum(feedConsumption.quantity) })
       .from(feedConsumption)
-      .where(eq(feedConsumption.feedTypeId, feedTypeId));
+      .where(consumptionFilter);
 
     const totalPurchased = Number(purchased?.value) || 0;
     const totalConsumed = Number(consumed?.value) || 0;
     return totalPurchased - totalConsumed;
   }
 
-  async getAllFeedStockSummary() {
-    const types = await db.select().from(feedTypes);
+  async getAllFeedStockSummary(userId?: number) {
+    const types = await this.getFeedTypes(userId);
     return await Promise.all(types.map(async (type) => {
-      const stockBalance = await this.getFeedStock(type.id);
+      const stockBalance = await this.getFeedStock(type.id, userId);
       const minLevel = type.minimumStockLevel ?? 50;
       const reorder = type.reorderPoint ?? 100;
       return {
@@ -229,7 +264,9 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getEggProduction(): Promise<EggProduction[]> {
+  async getEggProduction(userId?: number): Promise<EggProduction[]> {
+    const filter = userFilter(eggProduction, userId);
+    if (filter) return await db.select().from(eggProduction).where(filter).orderBy(desc(eggProduction.date));
     return await db.select().from(eggProduction).orderBy(desc(eggProduction.date));
   }
 
@@ -247,49 +284,68 @@ export class DatabaseStorage implements IStorage {
     await db.delete(eggProduction).where(eq(eggProduction.id, id));
   }
 
-  async getEggStock(flockId?: number): Promise<number> {
-    // This is approximate as sales might not be linked to flockId
-    // If flockId is provided, we only count production from that flock
-    // But sales might be general. For now, let's just do global stock if flockId is undefined
-    
-    let productionQuery = db.select({ value: sum(eggProduction.quantity) }).from(eggProduction);
-    if (flockId) {
-      productionQuery.where(eq(eggProduction.flockId, flockId));
-    }
-    const [produced] = await productionQuery;
+  async getEggStock(flockId?: number, userId?: number): Promise<number> {
+    const prodFilter = userId !== undefined
+      ? and(
+          flockId ? eq(eggProduction.flockId, flockId) : sql`true`,
+          or(eq(eggProduction.userId, userId), isNull(eggProduction.userId))
+        )
+      : flockId ? eq(eggProduction.flockId, flockId) : undefined;
+
+    const salesFilter = userId !== undefined
+      ? and(
+          eq(sales.type, 'eggs'),
+          flockId ? eq(sales.flockId, flockId) : sql`true`,
+          or(eq(sales.userId, userId), isNull(sales.userId))
+        )
+      : and(
+          eq(sales.type, 'eggs'),
+          flockId ? eq(sales.flockId, flockId) : sql`true`
+        );
+
+    const [produced] = await db.select({ value: sum(eggProduction.quantity) })
+      .from(eggProduction)
+      .where(prodFilter);
 
     const [sold] = await db.select({ value: sum(sales.quantity) })
       .from(sales)
-      .where(and(
-        eq(sales.type, 'eggs'),
-        flockId ? eq(sales.flockId, flockId) : sql`true`
-      ));
+      .where(salesFilter);
 
     const totalProduced = Number(produced?.value) || 0;
     const totalSold = Number(sold?.value) || 0;
     return totalProduced - totalSold;
   }
 
-  async getEggProductionToday(): Promise<number> {
+  async getEggProductionToday(userId?: number): Promise<number> {
     const today = new Date().toISOString().split('T')[0];
+    const filter = userId !== undefined
+      ? and(eq(eggProduction.date, today), or(eq(eggProduction.userId, userId), isNull(eggProduction.userId)))
+      : eq(eggProduction.date, today);
+
     const [produced] = await db.select({ value: sum(eggProduction.quantity) })
       .from(eggProduction)
-      .where(eq(eggProduction.date, today));
+      .where(filter);
     return Number(produced?.value) || 0;
   }
 
-  async getSales(): Promise<Sale[]> {
+  async getSales(userId?: number): Promise<Sale[]> {
+    const filter = userFilter(sales, userId);
+    if (filter) return await db.select().from(sales).where(filter).orderBy(desc(sales.date));
     return await db.select().from(sales).orderBy(desc(sales.date));
   }
 
-  async getRecentSales(): Promise<number> {
+  async getRecentSales(userId?: number): Promise<number> {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     const dateStr = thirtyDaysAgo.toISOString().split('T')[0];
     
+    const filter = userId !== undefined
+      ? and(gte(sales.date, dateStr), or(eq(sales.userId, userId), isNull(sales.userId)))
+      : gte(sales.date, dateStr);
+
     const [result] = await db.select({ value: sum(sales.totalAmount) })
       .from(sales)
-      .where(gte(sales.date, dateStr));
+      .where(filter);
     return Number(result?.value) || 0;
   }
 
@@ -307,7 +363,9 @@ export class DatabaseStorage implements IStorage {
     await db.delete(sales).where(eq(sales.id, id));
   }
 
-  async getExpenses(): Promise<Expense[]> {
+  async getExpenses(userId?: number): Promise<Expense[]> {
+    const filter = userFilter(expenses, userId);
+    if (filter) return await db.select().from(expenses).where(filter).orderBy(desc(expenses.date));
     return await db.select().from(expenses).orderBy(desc(expenses.date));
   }
 
@@ -325,7 +383,9 @@ export class DatabaseStorage implements IStorage {
     await db.delete(expenses).where(eq(expenses.id, id));
   }
 
-  async getIncomes(): Promise<Income[]> {
+  async getIncomes(userId?: number): Promise<Income[]> {
+    const filter = userFilter(incomes, userId);
+    if (filter) return await db.select().from(incomes).where(filter).orderBy(desc(incomes.date));
     return await db.select().from(incomes).orderBy(desc(incomes.date));
   }
 
@@ -343,7 +403,9 @@ export class DatabaseStorage implements IStorage {
     await db.delete(incomes).where(eq(incomes.id, id));
   }
 
-  async getRawMaterials(): Promise<RawMaterial[]> {
+  async getRawMaterials(userId?: number): Promise<RawMaterial[]> {
+    const filter = userFilter(rawMaterials, userId);
+    if (filter) return await db.select().from(rawMaterials).where(filter).orderBy(rawMaterials.materialName);
     return await db.select().from(rawMaterials).orderBy(rawMaterials.materialName);
   }
 
@@ -366,13 +428,14 @@ export class DatabaseStorage implements IStorage {
     await db.delete(rawMaterials).where(eq(rawMaterials.id, id));
   }
 
-  async getRawMaterialPurchases(): Promise<RawMaterialPurchase[]> {
+  async getRawMaterialPurchases(userId?: number): Promise<RawMaterialPurchase[]> {
+    const filter = userFilter(rawMaterialPurchases, userId);
+    if (filter) return await db.select().from(rawMaterialPurchases).where(filter).orderBy(desc(rawMaterialPurchases.date));
     return await db.select().from(rawMaterialPurchases).orderBy(desc(rawMaterialPurchases.date));
   }
 
   async createRawMaterialPurchase(purchase: any): Promise<RawMaterialPurchase> {
     const [newPurchase] = await db.insert(rawMaterialPurchases).values(purchase).returning();
-    // Increase the raw material's current stock
     const current = await this.getRawMaterial(purchase.rawMaterialId);
     if (current) {
       const newStock = parseFloat(current.currentStock) + parseFloat(purchase.quantity);
@@ -387,13 +450,14 @@ export class DatabaseStorage implements IStorage {
     await db.delete(rawMaterialPurchases).where(eq(rawMaterialPurchases.id, id));
   }
 
-  async getRawMaterialUsage(): Promise<RawMaterialUsage[]> {
+  async getRawMaterialUsage(userId?: number): Promise<RawMaterialUsage[]> {
+    const filter = userFilter(rawMaterialUsage, userId);
+    if (filter) return await db.select().from(rawMaterialUsage).where(filter).orderBy(desc(rawMaterialUsage.date));
     return await db.select().from(rawMaterialUsage).orderBy(desc(rawMaterialUsage.date));
   }
 
   async createRawMaterialUsage(usage: any): Promise<RawMaterialUsage> {
     const [newUsage] = await db.insert(rawMaterialUsage).values(usage).returning();
-    // Decrease the raw material's current stock
     const current = await this.getRawMaterial(usage.rawMaterialId);
     if (current) {
       const newStock = Math.max(0, parseFloat(current.currentStock) - parseFloat(usage.quantityUsed));
@@ -408,14 +472,20 @@ export class DatabaseStorage implements IStorage {
     await db.delete(rawMaterialUsage).where(eq(rawMaterialUsage.id, id));
   }
 
-  async getAlerts(): Promise<Alert[]> {
+  async getAlerts(userId?: number): Promise<Alert[]> {
+    const filter = userFilter(alerts, userId);
+    if (filter) return await db.select().from(alerts).where(filter).orderBy(desc(alerts.createdAt));
     return await db.select().from(alerts).orderBy(desc(alerts.createdAt));
   }
 
-  async getUnreadAlertsCount(): Promise<number> {
+  async getUnreadAlertsCount(userId?: number): Promise<number> {
+    const filter = userId !== undefined
+      ? and(eq(alerts.isRead, false), or(eq(alerts.userId, userId), isNull(alerts.userId)))
+      : eq(alerts.isRead, false);
+
     const [result] = await db.select({ count: sql<number>`count(*)` })
       .from(alerts)
-      .where(eq(alerts.isRead, false));
+      .where(filter);
     return Number(result?.count) || 0;
   }
 
@@ -429,49 +499,64 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  async getExistingAlert(type: string, message: string): Promise<Alert | undefined> {
-    // Check if an unread alert of same type/message exists to prevent duplicates
-    const [alert] = await db.select().from(alerts).where(
-      and(
-        eq(alerts.type, type),
-        eq(alerts.message, message),
-        eq(alerts.isRead, false)
-      )
-    );
+  async getExistingAlert(type: string, message: string, userId?: number): Promise<Alert | undefined> {
+    const filter = userId !== undefined
+      ? and(eq(alerts.type, type), eq(alerts.message, message), eq(alerts.isRead, false), or(eq(alerts.userId, userId), isNull(alerts.userId)))
+      : and(eq(alerts.type, type), eq(alerts.message, message), eq(alerts.isRead, false));
+
+    const [alert] = await db.select().from(alerts).where(filter);
     return alert;
   }
 
-  async getTotalBirds(): Promise<number> {
-    const [result] = await db.select({ value: sum(flocks.birdCount) }).from(flocks);
+  async getTotalBirds(userId?: number): Promise<number> {
+    const filter = userFilter(flocks, userId);
+    const [result] = filter
+      ? await db.select({ value: sum(flocks.birdCount) }).from(flocks).where(filter)
+      : await db.select({ value: sum(flocks.birdCount) }).from(flocks);
     return Number(result?.value) || 0;
   }
 
-  async getTotalEggProduction(): Promise<number> {
-    const [result] = await db.select({ value: sum(eggProduction.quantity) }).from(eggProduction);
+  async getTotalEggProduction(userId?: number): Promise<number> {
+    const filter = userFilter(eggProduction, userId);
+    const [result] = filter
+      ? await db.select({ value: sum(eggProduction.quantity) }).from(eggProduction).where(filter)
+      : await db.select({ value: sum(eggProduction.quantity) }).from(eggProduction);
     return Number(result?.value) || 0;
   }
 
-  async getTotalSalesAmount(): Promise<number> {
-    const [result] = await db.select({ value: sum(sales.totalAmount) }).from(sales);
+  async getTotalSalesAmount(userId?: number): Promise<number> {
+    const filter = userFilter(sales, userId);
+    const [result] = filter
+      ? await db.select({ value: sum(sales.totalAmount) }).from(sales).where(filter)
+      : await db.select({ value: sum(sales.totalAmount) }).from(sales);
     return Number(result?.value) || 0;
   }
 
-  async getTotalExpensesAmount(): Promise<number> {
-    const [result] = await db.select({ value: sum(expenses.amount) }).from(expenses);
+  async getTotalExpensesAmount(userId?: number): Promise<number> {
+    const filter = userFilter(expenses, userId);
+    const [result] = filter
+      ? await db.select({ value: sum(expenses.amount) }).from(expenses).where(filter)
+      : await db.select({ value: sum(expenses.amount) }).from(expenses);
     return Number(result?.value) || 0;
   }
 
-  async getTotalIncomesAmount(): Promise<number> {
-    const [result] = await db.select({ value: sum(incomes.amount) }).from(incomes);
+  async getTotalIncomesAmount(userId?: number): Promise<number> {
+    const filter = userFilter(incomes, userId);
+    const [result] = filter
+      ? await db.select({ value: sum(incomes.amount) }).from(incomes).where(filter)
+      : await db.select({ value: sum(incomes.amount) }).from(incomes);
     return Number(result?.value) || 0;
   }
 
-  async getTotalFeedExpensesAmount(): Promise<number> {
-    const [result] = await db.select({ value: sum(feedPurchases.totalCost) }).from(feedPurchases);
+  async getTotalFeedExpensesAmount(userId?: number): Promise<number> {
+    const filter = userFilter(feedPurchases, userId);
+    const [result] = filter
+      ? await db.select({ value: sum(feedPurchases.totalCost) }).from(feedPurchases).where(filter)
+      : await db.select({ value: sum(feedPurchases.totalCost) }).from(feedPurchases);
     return Number(result?.value) || 0;
   }
 
-  async getFinancialSummary(days: number = 30): Promise<{
+  async getFinancialSummary(days: number = 30, userId?: number): Promise<{
     grossRevenue: number;
     feedExpenses: number;
     operatingExpenses: number;
@@ -481,17 +566,21 @@ export class DatabaseStorage implements IStorage {
     dateLimit.setDate(dateLimit.getDate() - days);
     const dateStr = dateLimit.toISOString().split('T')[0];
 
-    const [salesResult] = await db.select({ value: sum(sales.totalAmount) })
-      .from(sales)
-      .where(gte(sales.date, dateStr));
-    
-    const [feedResult] = await db.select({ value: sum(feedPurchases.totalCost) })
-      .from(feedPurchases)
-      .where(gte(feedPurchases.date, dateStr));
+    const salesFilter = userId !== undefined
+      ? and(gte(sales.date, dateStr), or(eq(sales.userId, userId), isNull(sales.userId)))
+      : gte(sales.date, dateStr);
 
-    const [expenseResult] = await db.select({ value: sum(expenses.amount) })
-      .from(expenses)
-      .where(gte(expenses.date, dateStr));
+    const feedFilter = userId !== undefined
+      ? and(gte(feedPurchases.date, dateStr), or(eq(feedPurchases.userId, userId), isNull(feedPurchases.userId)))
+      : gte(feedPurchases.date, dateStr);
+
+    const expenseFilter = userId !== undefined
+      ? and(gte(expenses.date, dateStr), or(eq(expenses.userId, userId), isNull(expenses.userId)))
+      : gte(expenses.date, dateStr);
+
+    const [salesResult] = await db.select({ value: sum(sales.totalAmount) }).from(sales).where(salesFilter);
+    const [feedResult] = await db.select({ value: sum(feedPurchases.totalCost) }).from(feedPurchases).where(feedFilter);
+    const [expenseResult] = await db.select({ value: sum(expenses.amount) }).from(expenses).where(expenseFilter);
 
     const grossRevenue = Number(salesResult?.value) || 0;
     const feedExpenses = Number(feedResult?.value) || 0;

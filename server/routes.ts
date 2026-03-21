@@ -7,7 +7,6 @@ import { setupAuth } from "./auth";
 import passport from "passport";
 import OpenAI from "openai";
 
-// Initialize OpenAI for Alert Logic
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
@@ -17,12 +16,31 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // Setup Auth
   const { hashPassword } = setupAuth(app);
 
   // === AUTH ROUTES ===
-  app.post(api.auth.login.path, passport.authenticate('local'), (req, res) => {
-    res.json(req.user);
+
+  // Custom login with status/expiry checks
+  app.post(api.auth.login.path, (req, res, next) => {
+    passport.authenticate('local', (err: any, user: any, info: any) => {
+      if (err) return next(err);
+      if (!user) return res.status(401).json({ message: info?.message || "Invalid username or password" });
+
+      if (user.status === 'pending') {
+        return res.status(403).json({ message: "Your account is pending approval. Please wait for the administrator to activate it." });
+      }
+      if (user.status === 'suspended') {
+        return res.status(403).json({ message: "Your account has been suspended. Please contact the administrator." });
+      }
+      if (user.accountExpiresAt && new Date(user.accountExpiresAt) < new Date()) {
+        return res.status(403).json({ message: "Your account has expired. Please contact the administrator to renew access." });
+      }
+
+      req.logIn(user, (loginErr) => {
+        if (loginErr) return next(loginErr);
+        res.json(user);
+      });
+    })(req, res, next);
   });
 
   app.post(api.auth.logout.path, (req, res) => {
@@ -37,22 +55,98 @@ export async function registerRoutes(
     res.json(req.user);
   });
 
-  // Middleware to protect API routes
+  // === PUBLIC REGISTRATION ===
+  app.post('/api/register', async (req, res) => {
+    try {
+      const { username, password, name } = req.body;
+      if (!username || !password) {
+        return res.status(400).json({ message: "Username and password are required" });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+      const existing = await storage.getUserByUsername(username);
+      if (existing) {
+        return res.status(400).json({ message: "Username is already taken. Please choose another." });
+      }
+      const hashed = await hashPassword(password);
+      await storage.createUser({
+        username,
+        password: hashed,
+        role: 'viewer',
+        name: name || username,
+        status: 'pending',
+        accountExpiresAt: null,
+      });
+      res.status(201).json({ message: "Registration successful! Please wait for an administrator to approve your account." });
+    } catch (err) {
+      console.error("Register error:", err);
+      res.status(500).json({ message: "Registration failed. Please try again." });
+    }
+  });
+
+  // Middleware to protect API routes — also checks account status/expiry
   const requireAuth = (req: any, res: any, next: any) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+    const user = req.user as any;
+    if (user.status === 'pending') return res.status(403).json({ message: "Account pending approval" });
+    if (user.status === 'suspended') return res.status(403).json({ message: "Account suspended" });
+    if (user.accountExpiresAt && new Date(user.accountExpiresAt) < new Date()) {
+      return res.status(403).json({ message: "Account expired" });
+    }
     next();
   };
 
+  const requireAdmin = (req: any, res: any, next: any) => {
+    if ((req.user as any)?.role !== 'admin') {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+    next();
+  };
+
+  // Helper: get scoped userId (admin sees all, others see their own data)
+  const getScopeUserId = (req: any): number | undefined => {
+    const user = req.user as any;
+    return user?.role === 'admin' ? undefined : user?.id;
+  };
+
+  // === ADMIN: USER MANAGEMENT ===
+  app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      res.json(allUsers);
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const { status, accountExpiresAt, role } = req.body;
+      const updateData: any = {};
+      if (status !== undefined) updateData.status = status;
+      if (role !== undefined) updateData.role = role;
+      if (accountExpiresAt !== undefined) {
+        updateData.accountExpiresAt = accountExpiresAt ? new Date(accountExpiresAt) : null;
+      }
+      const user = await storage.updateUser(id, updateData);
+      res.json(user);
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
   // === FARMS ===
   app.get(api.farms.list.path, requireAuth, async (req, res) => {
-    const farms = await storage.getFarms();
-    res.json(farms);
+    const farmsData = await storage.getFarms(getScopeUserId(req));
+    res.json(farmsData);
   });
 
   app.post(api.farms.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.farms.create.input.parse(req.body);
-      const farm = await storage.createFarm(input);
+      const farm = await storage.createFarm({ ...input, userId: (req.user as any).id });
       res.status(201).json(farm);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -62,8 +156,8 @@ export async function registerRoutes(
 
   // === FLOCKS ===
   app.get(api.flocks.list.path, requireAuth, async (req, res) => {
-    const flocks = await storage.getFlocks();
-    res.json(flocks);
+    const flocksData = await storage.getFlocks(getScopeUserId(req));
+    res.json(flocksData);
   });
 
   app.get(api.flocks.get.path, requireAuth, async (req, res) => {
@@ -75,7 +169,7 @@ export async function registerRoutes(
   app.post(api.flocks.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.flocks.create.input.parse(req.body);
-      const flock = await storage.createFlock(input);
+      const flock = await storage.createFlock({ ...input, userId: (req.user as any).id });
       res.status(201).json(flock);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -112,14 +206,14 @@ export async function registerRoutes(
 
   // === FEED ===
   app.get(api.feed.types.list.path, requireAuth, async (req, res) => {
-    const types = await storage.getFeedTypes();
+    const types = await storage.getFeedTypes(getScopeUserId(req));
     res.json(types);
   });
 
   app.post(api.feed.types.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.feed.types.create.input.parse(req.body);
-      const type = await storage.createFeedType(input);
+      const type = await storage.createFeedType({ ...input, userId: (req.user as any).id });
       res.status(201).json(type);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -128,15 +222,15 @@ export async function registerRoutes(
   });
 
   app.get(api.feed.purchases.list.path, requireAuth, async (req, res) => {
-    const purchases = await storage.getFeedPurchases();
+    const purchases = await storage.getFeedPurchases(getScopeUserId(req));
     res.json(purchases);
   });
 
   app.post(api.feed.purchases.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.feed.purchases.create.input.parse(req.body);
-      const purchase = await storage.createFeedPurchase(input);
-      await checkAlerts(); // Check stock after purchase
+      const purchase = await storage.createFeedPurchase({ ...input, userId: (req.user as any).id });
+      await checkAlerts(getScopeUserId(req));
       res.status(201).json(purchase);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -173,15 +267,15 @@ export async function registerRoutes(
   });
 
   app.get(api.feed.consumption.list.path, requireAuth, async (req, res) => {
-    const consumption = await storage.getFeedConsumption();
+    const consumption = await storage.getFeedConsumption(getScopeUserId(req));
     res.json(consumption);
   });
 
   app.post(api.feed.consumption.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.feed.consumption.create.input.parse(req.body);
-      const consumption = await storage.createFeedConsumption(input);
-      await checkAlerts();
+      const consumption = await storage.createFeedConsumption({ ...input, userId: (req.user as any).id });
+      await checkAlerts(getScopeUserId(req));
       res.status(201).json(consumption);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -191,18 +285,16 @@ export async function registerRoutes(
 
   app.delete("/api/feed/consumption/:id", requireAuth, async (req, res) => {
     try {
-      const id = Number(req.params.id);
-      await storage.deleteFeedConsumption(id);
+      await storage.deleteFeedConsumption(Number(req.params.id));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
     }
   });
 
-  // === FEED STOCK SUMMARY ===
   app.get("/api/feed/stock-summary", requireAuth, async (req, res) => {
     try {
-      const summary = await storage.getAllFeedStockSummary();
+      const summary = await storage.getAllFeedStockSummary(getScopeUserId(req));
       res.json(summary);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -211,15 +303,15 @@ export async function registerRoutes(
 
   // === EGGS ===
   app.get(api.eggs.list.path, requireAuth, async (req, res) => {
-    const production = await storage.getEggProduction();
+    const production = await storage.getEggProduction(getScopeUserId(req));
     res.json(production);
   });
 
   app.post(api.eggs.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.eggs.create.input.parse(req.body);
-      const production = await storage.createEggProduction(input);
-      await checkAlerts();
+      const production = await storage.createEggProduction({ ...input, userId: (req.user as any).id });
+      await checkAlerts(getScopeUserId(req));
       res.status(201).json(production);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -229,8 +321,7 @@ export async function registerRoutes(
 
   app.put("/api/eggs/:id", requireAuth, async (req, res) => {
     try {
-      const id = Number(req.params.id);
-      const updated = await storage.updateEggProduction(id, req.body);
+      const updated = await storage.updateEggProduction(Number(req.params.id), req.body);
       res.json(updated);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -239,8 +330,7 @@ export async function registerRoutes(
 
   app.delete("/api/eggs/:id", requireAuth, async (req, res) => {
     try {
-      const id = Number(req.params.id);
-      await storage.deleteEggProduction(id);
+      await storage.deleteEggProduction(Number(req.params.id));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -249,14 +339,14 @@ export async function registerRoutes(
 
   // === SALES ===
   app.get(api.sales.list.path, requireAuth, async (req, res) => {
-    const sales = await storage.getSales();
-    res.json(sales);
+    const salesData = await storage.getSales(getScopeUserId(req));
+    res.json(salesData);
   });
 
   app.post(api.sales.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.sales.create.input.parse(req.body);
-      const sale = await storage.createSale(input);
+      const sale = await storage.createSale({ ...input, userId: (req.user as any).id });
       res.status(201).json(sale);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -266,8 +356,7 @@ export async function registerRoutes(
 
   app.put("/api/sales/:id", requireAuth, async (req, res) => {
     try {
-      const id = Number(req.params.id);
-      const updated = await storage.updateSale(id, req.body);
+      const updated = await storage.updateSale(Number(req.params.id), req.body);
       res.json(updated);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -276,8 +365,7 @@ export async function registerRoutes(
 
   app.delete("/api/sales/:id", requireAuth, async (req, res) => {
     try {
-      const id = Number(req.params.id);
-      await storage.deleteSale(id);
+      await storage.deleteSale(Number(req.params.id));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -286,14 +374,14 @@ export async function registerRoutes(
 
   // === EXPENSES ===
   app.get(api.expenses.list.path, requireAuth, async (req, res) => {
-    const expenses = await storage.getExpenses();
-    res.json(expenses);
+    const expensesData = await storage.getExpenses(getScopeUserId(req));
+    res.json(expensesData);
   });
 
   app.post(api.expenses.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.expenses.create.input.parse(req.body);
-      const expense = await storage.createExpense(input);
+      const expense = await storage.createExpense({ ...input, userId: (req.user as any).id });
       res.status(201).json(expense);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -303,8 +391,7 @@ export async function registerRoutes(
 
   app.put("/api/expenses/:id", requireAuth, async (req, res) => {
     try {
-      const id = Number(req.params.id);
-      const updated = await storage.updateExpense(id, req.body);
+      const updated = await storage.updateExpense(Number(req.params.id), req.body);
       res.json(updated);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -313,8 +400,7 @@ export async function registerRoutes(
 
   app.delete("/api/expenses/:id", requireAuth, async (req, res) => {
     try {
-      const id = Number(req.params.id);
-      await storage.deleteExpense(id);
+      await storage.deleteExpense(Number(req.params.id));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -323,14 +409,14 @@ export async function registerRoutes(
 
   // === INCOMES ===
   app.get(api.incomes.list.path, requireAuth, async (req, res) => {
-    const incomes = await storage.getIncomes();
-    res.json(incomes);
+    const incomesData = await storage.getIncomes(getScopeUserId(req));
+    res.json(incomesData);
   });
 
   app.post(api.incomes.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.incomes.create.input.parse(req.body);
-      const income = await storage.createIncome(input);
+      const income = await storage.createIncome({ ...input, userId: (req.user as any).id });
       res.status(201).json(income);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -356,13 +442,13 @@ export async function registerRoutes(
 
   // === RAW MATERIALS ===
   app.get("/api/raw-materials", requireAuth, async (req, res) => {
-    const materials = await storage.getRawMaterials();
+    const materials = await storage.getRawMaterials(getScopeUserId(req));
     res.json(materials);
   });
 
   app.post("/api/raw-materials", requireAuth, async (req, res) => {
     try {
-      const material = await storage.createRawMaterial(req.body);
+      const material = await storage.createRawMaterial({ ...req.body, userId: (req.user as any).id });
       res.status(201).json(material);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -384,15 +470,14 @@ export async function registerRoutes(
     res.sendStatus(204);
   });
 
-  // Raw Material Purchases
   app.get("/api/raw-material-purchases", requireAuth, async (req, res) => {
-    const purchases = await storage.getRawMaterialPurchases();
+    const purchases = await storage.getRawMaterialPurchases(getScopeUserId(req));
     res.json(purchases);
   });
 
   app.post("/api/raw-material-purchases", requireAuth, async (req, res) => {
     try {
-      const purchase = await storage.createRawMaterialPurchase(req.body);
+      const purchase = await storage.createRawMaterialPurchase({ ...req.body, userId: (req.user as any).id });
       res.status(201).json(purchase);
     } catch (err) {
       console.error("raw-material-purchases POST error:", err);
@@ -405,15 +490,14 @@ export async function registerRoutes(
     res.sendStatus(204);
   });
 
-  // Raw Material Usage
   app.get("/api/raw-material-usage", requireAuth, async (req, res) => {
-    const usage = await storage.getRawMaterialUsage();
+    const usage = await storage.getRawMaterialUsage(getScopeUserId(req));
     res.json(usage);
   });
 
   app.post("/api/raw-material-usage", requireAuth, async (req, res) => {
     try {
-      const usage = await storage.createRawMaterialUsage(req.body);
+      const usage = await storage.createRawMaterialUsage({ ...req.body, userId: (req.user as any).id });
       res.status(201).json(usage);
     } catch (err) {
       console.error("raw-material-usage POST error:", err);
@@ -428,8 +512,8 @@ export async function registerRoutes(
 
   // === ALERTS ===
   app.get(api.alerts.list.path, requireAuth, async (req, res) => {
-    const alerts = await storage.getAlerts();
-    res.json(alerts);
+    const alertsData = await storage.getAlerts(getScopeUserId(req));
+    res.json(alertsData);
   });
 
   app.patch(api.alerts.markRead.path, requireAuth, async (req, res) => {
@@ -438,31 +522,31 @@ export async function registerRoutes(
   });
 
   app.post(api.alerts.triggerCheck.path, requireAuth, async (req, res) => {
-    await checkAlerts();
+    await checkAlerts(getScopeUserId(req));
     res.json({ message: "Alert check triggered" });
   });
 
   // === REPORTS ===
   app.get(api.reports.dashboard.path, requireAuth, async (req, res) => {
-    const totalBirds = await storage.getTotalBirds();
-    const eggProductionToday = await storage.getEggProductionToday();
-    const recentSales = await storage.getRecentSales();
-    const lowStockAlerts = await storage.getUnreadAlertsCount();
+    const uid = getScopeUserId(req);
+
+    const totalBirds = await storage.getTotalBirds(uid);
+    const eggProductionToday = await storage.getEggProductionToday(uid);
+    const recentSales = await storage.getRecentSales(uid);
+    const lowStockAlerts = await storage.getUnreadAlertsCount(uid);
     
-    // Total stats
-    const totalEggProduction = await storage.getTotalEggProduction();
-    const totalSalesAmount = await storage.getTotalSalesAmount();
-    const totalExpensesAmount = await storage.getTotalExpensesAmount();
-    const totalFeedExpensesAmount = await storage.getTotalFeedExpensesAmount();
+    const totalEggProduction = await storage.getTotalEggProduction(uid);
+    const totalSalesAmount = await storage.getTotalSalesAmount(uid);
+    const totalExpensesAmount = await storage.getTotalExpensesAmount(uid);
+    const totalFeedExpensesAmount = await storage.getTotalFeedExpensesAmount(uid);
     
-    const financialSummary = await storage.getFinancialSummary(30);
-    const totalProfit = financialSummary.netProfit; // Use 30-day profit for the main KPI
+    const financialSummary = await storage.getFinancialSummary(30, uid);
+    const totalProfit = financialSummary.netProfit;
     
-    // Detailed feed stock
-    const feedTypes = await storage.getFeedTypes();
-    const feedStock = await Promise.all(feedTypes.map(async (type) => ({
+    const feedTypesData = await storage.getFeedTypes(uid);
+    const feedStock = await Promise.all(feedTypesData.map(async (type) => ({
       name: type.name,
-      quantity: await storage.getFeedStock(type.id),
+      quantity: await storage.getFeedStock(type.id, uid),
       reorderPoint: type.reorderPoint
     })));
 
@@ -480,40 +564,34 @@ export async function registerRoutes(
     });
   });
 
-  // === SEED DATABASE & ALERT CHECKER ===
+  // === SEED & ALERTS ===
   await seedDatabase(hashPassword);
-  
-  // Initial Alert Check
   checkAlerts().catch(console.error);
 
   return httpServer;
 }
 
 // === ALERT LOGIC ===
-async function checkAlerts() {
+async function checkAlerts(userId?: number) {
   console.log("Checking alerts...");
   try {
-    const feedTypes = await storage.getFeedTypes();
-    for (const type of feedTypes) {
-      const stock = await storage.getFeedStock(type.id);
+    const feedTypesData = await storage.getFeedTypes(userId);
+    for (const type of feedTypesData) {
+      const stock = await storage.getFeedStock(type.id, userId);
       const minLevel = type.minimumStockLevel ?? 50;
       const reorder = type.reorderPoint ?? 100;
 
-      // Critical alert: stock at or below minimum stock level
       if (stock <= minLevel) {
         const message = `CRITICAL: ${type.name} is at minimum stock level — only ${stock}${type.unit} remaining!`;
-        const existing = await storage.getExistingAlert('low_feed', message);
+        const existing = await storage.getExistingAlert('low_feed', message, userId);
         if (!existing) {
-          await storage.createAlert({ type: 'low_feed', message, severity: 'high', isRead: false });
-          console.log("Critical stock alert:", message);
+          await storage.createAlert({ type: 'low_feed', message, severity: 'high', isRead: false, userId: userId ?? null });
         }
       } else if (stock <= reorder) {
-        // Warning alert: stock at or below reorder point but above minimum
         const message = `Low stock for ${type.name}: ${stock}${type.unit} remaining (reorder at ${reorder}${type.unit})`;
-        const existing = await storage.getExistingAlert('low_feed', message);
+        const existing = await storage.getExistingAlert('low_feed', message, userId);
         if (!existing) {
-          await storage.createAlert({ type: 'low_feed', message, severity: 'medium', isRead: false });
-          console.log("Low stock alert:", message);
+          await storage.createAlert({ type: 'low_feed', message, severity: 'medium', isRead: false, userId: userId ?? null });
         }
       }
     }
@@ -524,32 +602,33 @@ async function checkAlerts() {
 
 // === SEEDING ===
 async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
-  const users = await storage.getUserByUsername("admin");
-  if (!users) {
+  let adminUser = await storage.getUserByUsername("admin");
+  if (!adminUser) {
     console.log("Seeding database...");
     
-    // User
     const hashed = await hashPassword("admin123");
-    await storage.createUser({
+    adminUser = await storage.createUser({
       username: "admin",
       password: hashed,
       role: "admin",
-      name: "Farm Admin"
+      name: "Farm Admin",
+      status: "active",
+      accountExpiresAt: null,
     });
 
-    // Farm
     const farm = await storage.createFarm({
       name: "Sunny Poultry Farm",
-      location: "Replit Valley"
+      location: "Replit Valley",
+      userId: adminUser.id,
     });
 
-    // Flocks
     const flock1 = await storage.createFlock({
       farmId: farm.id,
       name: "Layer House A",
       birdCount: 1000,
       breed: "Leghorn",
-      startDate: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+      startDate: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      userId: adminUser.id,
     });
     
     const flock2 = await storage.createFlock({
@@ -557,25 +636,26 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       name: "Layer House B",
       birdCount: 1200,
       breed: "Rhode Island Red",
-      startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+      startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      userId: adminUser.id,
     });
 
-    // Feed Types
     const feedA = await storage.createFeedType({
       name: "Layer Mash Phase 1",
-      reorderPoint: 500, // kg
-      costPerUnit: "450", // currency
-      leadTimeDays: 2
+      reorderPoint: 500,
+      costPerUnit: "450",
+      leadTimeDays: 2,
+      userId: adminUser.id,
     });
 
     const feedB = await storage.createFeedType({
       name: "Layer Mash Phase 2",
       reorderPoint: 400,
       costPerUnit: "440",
-      leadTimeDays: 2
+      leadTimeDays: 2,
+      userId: adminUser.id,
     });
 
-    // Initial Stock (Purchases)
     await storage.createFeedPurchase({
       feedTypeId: feedA.id,
       feedName: "AgroMash Starter",
@@ -586,7 +666,8 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       status: "approved",
       batchNo: "B-001",
-      storageLocation: "Silo A"
+      storageLocation: "Silo A",
+      userId: adminUser.id,
     });
 
     await storage.createFeedPurchase({
@@ -599,32 +680,40 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       status: "approved",
       batchNo: "B-002",
-      storageLocation: "Silo B"
+      storageLocation: "Silo B",
+      userId: adminUser.id,
     });
 
-    // Some Consumption
     await storage.createFeedConsumption({
       flockId: flock1.id,
       feedTypeId: feedA.id,
       quantity: 110,
-      date: new Date().toISOString().split('T')[0]
+      date: new Date().toISOString().split('T')[0],
+      userId: adminUser.id,
     });
 
-    // Egg Production
     await storage.createEggProduction({
       flockId: flock1.id,
       quantity: 950,
       damaged: 5,
-      date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+      date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      userId: adminUser.id,
     });
 
     await storage.createEggProduction({
       flockId: flock2.id,
       quantity: 1100,
       damaged: 10,
-      date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+      date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      userId: adminUser.id,
     });
 
     console.log("Database seeded successfully.");
+  } else {
+    // Ensure existing admin is always active
+    if (adminUser.status !== 'active') {
+      await storage.updateUser(adminUser.id, { status: 'active' });
+      console.log("Admin status set to active.");
+    }
   }
 }

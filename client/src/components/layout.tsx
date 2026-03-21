@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { 
   LayoutDashboard, Bird, Wheat, Egg, BadgeDollarSign, 
-  Receipt, Bell, LogOut, Menu, X, Activity, DollarSign, Map, BarChart3, FlaskConical
+  Receipt, Bell, LogOut, Menu, X, Activity, DollarSign, Map, BarChart3, FlaskConical, Users
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { data: alerts } = useAlerts();
 
   const unreadAlerts = alerts?.filter(a => !a.isRead).length || 0;
+  const isAdmin = user?.role === 'admin';
 
   const navItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -30,6 +31,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/reports", label: "Reports", icon: BarChart3 },
     { href: "/raw-materials", label: "Raw Materials", icon: FlaskConical },
     { href: "/alerts", label: "Alerts", icon: Bell, badge: unreadAlerts > 0 ? unreadAlerts : null },
+  ];
+
+  const adminNavItems = [
+    { href: "/admin/users", label: "User Management", icon: Users },
   ];
 
   return (
@@ -87,6 +92,27 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 </div>
               </Link>
             ))}
+
+            {isAdmin && (
+              <>
+                <div className="pt-3 pb-1 px-4">
+                  <p className="text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Admin</p>
+                </div>
+                {adminNavItems.map((item) => (
+                  <Link key={item.href} href={item.href} onClick={() => setIsMobileMenuOpen(false)}>
+                    <div className={cn(
+                      "flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 group cursor-pointer",
+                      location === item.href
+                        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20"
+                        : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"
+                    )}>
+                      <item.icon className={cn("w-5 h-5", location === item.href ? "text-primary-foreground" : "text-muted-foreground group-hover:text-secondary-foreground")} />
+                      <span>{item.label}</span>
+                    </div>
+                  </Link>
+                ))}
+              </>
+            )}
           </nav>
 
           <div className="p-4 border-t border-border mt-auto">
@@ -95,14 +121,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 {user?.username.charAt(0).toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{user?.username}</p>
-                <p className="text-xs text-muted-foreground truncate">{user?.role}</p>
+                <p className="text-sm font-medium truncate">{user?.name || user?.username}</p>
+                <p className="text-xs text-muted-foreground truncate capitalize">{user?.role}</p>
               </div>
             </div>
             <Button 
               variant="outline" 
               className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10 hover:border-destructive/20"
               onClick={() => logoutMutation.mutate()}
+              data-testid="button-logout"
             >
               <LogOut className="w-4 h-4 mr-2" />
               Sign Out
