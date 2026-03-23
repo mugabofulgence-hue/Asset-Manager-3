@@ -249,6 +249,15 @@ export default function ExpensesPage() {
                   </TableRow>
                 ))}
               </TableBody>
+              <tfoot>
+                <tr className="border-t-2 border-border bg-muted/40">
+                  <td colSpan={3} className="px-4 py-3 text-sm font-bold text-right">TOTAL</td>
+                  <td className="px-4 py-3 text-right font-bold text-destructive text-base">
+                    FRW {totalAmount.toLocaleString()}
+                  </td>
+                  <td className="print:hidden" />
+                </tr>
+              </tfoot>
             </Table>
           )}
         </CardContent>
