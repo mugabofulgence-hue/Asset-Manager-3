@@ -221,6 +221,26 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/feed-types/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateFeedType(id, req.body);
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
+  app.delete("/api/feed-types/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteFeedType(id);
+      res.status(204).send();
+    } catch (err) {
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
   app.get(api.feed.purchases.list.path, requireAuth, async (req, res) => {
     const purchases = await storage.getFeedPurchases(getScopeUserId(req));
     res.json(purchases);

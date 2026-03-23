@@ -109,6 +109,33 @@ export function useCreateFeedType() {
   });
 }
 
+export function useUpdateFeedType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertFeedType> }) => {
+      const res = await fetch(`/api/feed-types/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update feed type");
+      return await res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.types.list.path] }),
+  });
+}
+
+export function useDeleteFeedType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/feed-types/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete feed type");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.feed.types.list.path] }),
+  });
+}
+
 export function useFeedPurchases() {
   return useQuery<FeedPurchase[]>({
     queryKey: [api.feed.purchases.list.path],

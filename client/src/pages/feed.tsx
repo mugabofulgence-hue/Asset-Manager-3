@@ -1,4 +1,4 @@
-import { useFeedTypes, useCreateFeedType, useFeedPurchases, useCreateFeedPurchase, useUpdateFeedPurchase, useDeleteFeedPurchase, useApproveFeedPurchase, useFeedStockSummary, useFeedConsumption, useCreateFeedConsumption, useDeleteFeedConsumption, useFlocks } from "@/hooks/use-farm-data";
+import { useFeedTypes, useCreateFeedType, useUpdateFeedType, useDeleteFeedType, useFeedPurchases, useCreateFeedPurchase, useUpdateFeedPurchase, useDeleteFeedPurchase, useApproveFeedPurchase, useFeedStockSummary, useFeedConsumption, useCreateFeedConsumption, useDeleteFeedConsumption, useFlocks } from "@/hooks/use-farm-data";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -26,6 +26,8 @@ export default function FeedPage() {
   const { data: consumption } = useFeedConsumption();
   const { data: flocks } = useFlocks();
   const createType = useCreateFeedType();
+  const updateType = useUpdateFeedType();
+  const deleteType = useDeleteFeedType();
   const createPurchase = useCreateFeedPurchase();
   const updatePurchase = useUpdateFeedPurchase();
   const deletePurchase = useDeleteFeedPurchase();
@@ -37,15 +39,19 @@ export default function FeedPage() {
   const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState<FeedPurchase | null>(null);
   const [feedOutDialogOpen, setFeedOutDialogOpen] = useState(false);
+  const [typeDialogOpen, setTypeDialogOpen] = useState(false);
+  const [editingType, setEditingType] = useState<any | null>(null);
 
   // --- Type Form ---
+  const typeFormSchema = insertFeedTypeSchema.extend({
+    reorderPoint: z.coerce.number(),
+    minimumStockLevel: z.coerce.number(),
+    costPerUnit: z.coerce.string(),
+    leadTimeDays: z.coerce.number().optional(),
+  });
+
   const typeForm = useForm({
-    resolver: zodResolver(insertFeedTypeSchema.extend({
-      reorderPoint: z.coerce.number(),
-      minimumStockLevel: z.coerce.number(),
-      costPerUnit: z.coerce.string(),
-      leadTimeDays: z.coerce.number().optional(),
-    })),
+    resolver: zodResolver(typeFormSchema),
     defaultValues: {
       name: "",
       unit: "kg",
@@ -56,6 +62,57 @@ export default function FeedPage() {
       category: "Layer",
     }
   });
+
+  const openEditType = (type: any) => {
+    setEditingType(type);
+    typeForm.reset({
+      name: type.name,
+      unit: type.unit,
+      reorderPoint: type.reorderPoint,
+      minimumStockLevel: type.minimumStockLevel,
+      costPerUnit: type.costPerUnit,
+      leadTimeDays: type.leadTimeDays ?? 3,
+      category: type.category,
+    });
+    setTypeDialogOpen(true);
+  };
+
+  const openAddType = () => {
+    setEditingType(null);
+    typeForm.reset({ name: "", unit: "kg", reorderPoint: 100, minimumStockLevel: 50, costPerUnit: "0", leadTimeDays: 3, category: "Layer" });
+    setTypeDialogOpen(true);
+  };
+
+  const onTypeSubmit = (data: any) => {
+    if (editingType) {
+      updateType.mutate({ id: editingType.id, data }, {
+        onSuccess: () => {
+          setTypeDialogOpen(false);
+          setEditingType(null);
+          toast({ title: "Feed type updated" });
+        },
+        onError: () => toast({ title: "Failed to update feed type", variant: "destructive" }),
+      });
+    } else {
+      createType.mutate(data as any, {
+        onSuccess: () => {
+          setTypeDialogOpen(false);
+          typeForm.reset();
+          toast({ title: "Feed type added" });
+        },
+        onError: () => toast({ title: "Failed to add feed type", variant: "destructive" }),
+      });
+    }
+  };
+
+  const handleDeleteType = (id: number) => {
+    if (confirm("Delete this feed type? This cannot be undone.")) {
+      deleteType.mutate(id, {
+        onSuccess: () => toast({ title: "Feed type deleted" }),
+        onError: () => toast({ title: "Failed to delete feed type", variant: "destructive" }),
+      });
+    }
+  };
 
   // --- Purchase Form ---
   const purchaseFormSchema = insertFeedPurchaseSchema.extend({
@@ -246,93 +303,98 @@ export default function FeedPage() {
 
         <TabsContent value="inventory" className="space-y-6">
           <div className="flex justify-end">
-             <Dialog>
-              <DialogTrigger asChild>
-                <Button className="shadow-md">
-                  <Plus className="w-4 h-4 mr-2" /> Add Feed Type
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>New Feed Type</DialogTitle>
-                </DialogHeader>
-                <Form {...typeForm}>
-                  <form onSubmit={typeForm.handleSubmit((d) => createType.mutate(d as any))} className="space-y-4">
-                    <FormField
-                      control={typeForm.control}
-                      name="name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Name</FormLabel>
-                          <FormControl><Input placeholder="Starter Crumble" {...field} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={typeForm.control}
-                      name="category"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Category</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select category" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="Starter">Starter</SelectItem>
-                              <SelectItem value="Grower">Grower</SelectItem>
-                              <SelectItem value="Layer">Layer</SelectItem>
-                              <SelectItem value="Ingredient">Ingredient</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <div className="grid grid-cols-3 gap-4">
-                      <FormField
-                        control={typeForm.control}
-                        name="unit"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Unit</FormLabel>
-                            <FormControl><Input placeholder="kg" {...field} /></FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={typeForm.control}
-                        name="minimumStockLevel"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Min Stock Level</FormLabel>
-                            <FormControl><Input type="number" {...field} /></FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={typeForm.control}
-                        name="reorderPoint"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Reorder Point</FormLabel>
-                            <FormControl><Input type="number" {...field} /></FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                    <Button type="submit" className="w-full" disabled={createType.isPending}>Save</Button>
-                  </form>
-                </Form>
-              </DialogContent>
-            </Dialog>
+            <Button className="shadow-md" onClick={openAddType} data-testid="button-add-feed-type">
+              <Plus className="w-4 h-4 mr-2" /> Add Feed Type
+            </Button>
           </div>
+
+          {/* Add / Edit Feed Type Dialog */}
+          <Dialog open={typeDialogOpen} onOpenChange={(open) => { setTypeDialogOpen(open); if (!open) setEditingType(null); }}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{editingType ? "Edit Feed Type" : "New Feed Type"}</DialogTitle>
+              </DialogHeader>
+              <Form {...typeForm}>
+                <form onSubmit={typeForm.handleSubmit(onTypeSubmit)} className="space-y-4">
+                  <FormField
+                    control={typeForm.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Name</FormLabel>
+                        <FormControl><Input placeholder="Starter Crumble" {...field} data-testid="input-feedtype-name" /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={typeForm.control}
+                    name="category"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Category</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-feedtype-category">
+                              <SelectValue placeholder="Select category" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Starter">Starter</SelectItem>
+                            <SelectItem value="Grower">Grower</SelectItem>
+                            <SelectItem value="Layer">Layer</SelectItem>
+                            <SelectItem value="Ingredient">Ingredient</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="grid grid-cols-3 gap-4">
+                    <FormField
+                      control={typeForm.control}
+                      name="unit"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Unit</FormLabel>
+                          <FormControl><Input placeholder="kg" {...field} data-testid="input-feedtype-unit" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={typeForm.control}
+                      name="minimumStockLevel"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Min Stock Level</FormLabel>
+                          <FormControl><Input type="number" {...field} data-testid="input-feedtype-minstockLevel" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={typeForm.control}
+                      name="reorderPoint"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reorder Point</FormLabel>
+                          <FormControl><Input type="number" {...field} data-testid="input-feedtype-reorderPoint" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button type="button" variant="outline" onClick={() => setTypeDialogOpen(false)}>Cancel</Button>
+                    <Button type="submit" disabled={createType.isPending || updateType.isPending} data-testid="button-submit-feedtype">
+                      {createType.isPending || updateType.isPending ? "Saving…" : editingType ? "Update" : "Save"}
+                    </Button>
+                  </div>
+                </form>
+              </Form>
+            </DialogContent>
+          </Dialog>
 
           {/* Summary row */}
           {stockSummary && (
@@ -365,7 +427,7 @@ export default function FeedPage() {
               const isLow = type.isLowStock;
               const borderColor = isCritical ? "border-l-red-500" : isLow ? "border-l-amber-500" : "border-l-primary";
               return (
-                <Card key={type.id} className={`border-l-4 ${borderColor} shadow-sm hover:shadow-md transition-shadow`}>
+                <Card key={type.id} className={`border-l-4 ${borderColor} shadow-sm hover:shadow-md transition-shadow`} data-testid={`card-feedtype-${type.id}`}>
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
                     <div className="space-y-1">
                       <CardTitle className="text-lg font-bold">{type.name}</CardTitle>
@@ -404,6 +466,26 @@ export default function FeedPage() {
                         <span className="text-muted-foreground">Unit Cost:</span>
                         <span className="font-medium">FRW {type.costPerUnit}/{type.unit}</span>
                       </div>
+                    </div>
+                    <div className="flex justify-end gap-1 mt-3 pt-3 border-t">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => openEditType(type)}
+                        data-testid={`button-edit-feedtype-${type.id}`}
+                      >
+                        <Edit2 className="w-3 h-3 mr-1" /> Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs text-destructive hover:text-destructive"
+                        onClick={() => handleDeleteType(type.id)}
+                        data-testid={`button-delete-feedtype-${type.id}`}
+                      >
+                        <Trash2 className="w-3 h-3 mr-1" /> Delete
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>

@@ -32,6 +32,8 @@ export interface IStorage {
   // Feed
   getFeedTypes(userId?: number): Promise<FeedType[]>;
   createFeedType(feedType: any): Promise<FeedType>;
+  updateFeedType(id: number, feedType: any): Promise<FeedType>;
+  deleteFeedType(id: number): Promise<void>;
   getFeedPurchases(userId?: number): Promise<FeedPurchase[]>;
   getFeedPurchase(id: number): Promise<FeedPurchase | undefined>;
   createFeedPurchase(purchase: any): Promise<FeedPurchase>;
@@ -185,6 +187,15 @@ export class DatabaseStorage implements IStorage {
   async createFeedType(feedType: any): Promise<FeedType> {
     const [newType] = await db.insert(feedTypes).values(feedType).returning();
     return newType;
+  }
+
+  async updateFeedType(id: number, feedType: any): Promise<FeedType> {
+    const [updated] = await db.update(feedTypes).set(feedType).where(eq(feedTypes.id, id)).returning();
+    return updated;
+  }
+
+  async deleteFeedType(id: number): Promise<void> {
+    await db.delete(feedTypes).where(eq(feedTypes.id, id));
   }
 
   async getFeedPurchases(userId?: number): Promise<FeedPurchase[]> {
