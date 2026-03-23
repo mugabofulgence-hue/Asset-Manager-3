@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertExpenseSchema } from "@shared/schema";
-import { Plus, Edit2, Trash2, Download } from "lucide-react";
+import { Plus, Edit2, Trash2, Download, Printer } from "lucide-react";
 import { format } from "date-fns";
 import { parseLocalDate, todayLocal } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
@@ -119,6 +119,8 @@ export default function ExpensesPage() {
     }
   };
 
+  const handlePrint = () => window.print();
+
   const exportToExcel = () => {
     if (!expenses?.length) return;
     const rows = expenses.map((e) => ({
@@ -142,12 +144,15 @@ export default function ExpensesPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center print:hidden">
         <div>
           <h1 className="text-3xl font-display font-bold">Expenses</h1>
           <p className="text-muted-foreground">Manage farm expenditures and overheads.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 print:hidden">
+          <Button variant="outline" onClick={handlePrint} data-testid="button-print-expenses">
+            <Printer className="w-4 h-4 mr-2" /> Print
+          </Button>
           <Button variant="outline" onClick={exportToExcel} data-testid="button-export-excel">
             <Download className="w-4 h-4 mr-2" /> Export Excel
           </Button>
@@ -157,8 +162,16 @@ export default function ExpensesPage() {
         </div>
       </div>
 
+      {/* Print-only header */}
+      <div className="hidden print:block mb-6">
+        <h2 className="text-2xl font-bold">Expense Report</h2>
+        <p className="text-sm text-gray-600">Printed on: {format(new Date(), "MMMM d, yyyy 'at' h:mm a")}</p>
+        <p className="text-sm text-gray-600">Total Expenses: FRW {totalAmount.toLocaleString()}</p>
+        <hr className="my-3" />
+      </div>
+
       {/* Summary strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
         <Card className="lg:col-span-1">
           <CardContent className="pt-5">
             <p className="text-sm text-muted-foreground">Total Expenses</p>
@@ -195,7 +208,7 @@ export default function ExpensesPage() {
                   <TableHead>Category</TableHead>
                   <TableHead>Notes</TableHead>
                   <TableHead className="text-right">Amount (FRW)</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-right print:hidden">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -211,7 +224,7 @@ export default function ExpensesPage() {
                     <TableCell className="text-right font-bold text-destructive">
                       {parseFloat(e.amount).toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right print:hidden">
                       <div className="flex justify-end gap-1">
                         <Button
                           variant="ghost"
