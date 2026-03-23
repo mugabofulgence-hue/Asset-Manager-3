@@ -14,6 +14,7 @@ import { Plus, Wheat, ShoppingCart, Edit2, Trash2, CheckCircle, XCircle, Printer
 import * as XLSX from "xlsx";
 import { z } from "zod";
 import { format } from "date-fns";
+import { parseLocalDate, todayLocal } from "@/lib/date-utils";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -63,11 +64,11 @@ export default function FeedPage() {
     quantity: z.coerce.string(),
     unitPrice: z.coerce.string(),
     totalCost: z.coerce.string(),
-    date: z.string().transform(str => new Date(str).toISOString().split('T')[0]).or(z.date()),
+    date: z.string(),
     expiryDate: z.preprocess((arg) => {
       if (typeof arg === "string" && arg === "") return null;
       return arg;
-    }, z.string().transform(str => str ? new Date(str).toISOString().split('T')[0] : null).nullable().or(z.date().nullable())),
+    }, z.string().nullable().or(z.date().nullable())),
   });
 
   const purchaseForm = useForm<z.infer<typeof purchaseFormSchema>>({
@@ -80,7 +81,7 @@ export default function FeedPage() {
       unitPrice: "0",
       totalCost: "0",
       supplier: "",
-      date: new Date().toISOString().split('T')[0],
+      date: todayLocal(),
       batchNo: "",
       expiryDate: null,
       storageLocation: "",
@@ -127,7 +128,7 @@ export default function FeedPage() {
       unitPrice: purchase.unitPrice,
       totalCost: purchase.totalCost,
       supplier: purchase.supplier || "",
-      date: purchase.date ? new Date(purchase.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+      date: purchase.date ? purchase.date : todayLocal(),
       batchNo: purchase.batchNo || "",
       expiryDate: purchase.expiryDate ? new Date(purchase.expiryDate).toISOString().split('T')[0] : null,
       storageLocation: purchase.storageLocation || "",
@@ -159,7 +160,7 @@ export default function FeedPage() {
     const data = purchases.map((p) => {
       const type = feedTypes.find((t) => t.id === p.feedTypeId);
       return {
-        Date: format(new Date(p.date), "MMM d, yyyy"),
+        Date: format(parseLocalDate(p.date), "MMM d, yyyy"),
         "Feed Type": type?.name || "Unknown",
         "Feed Name": p.feedName || "-",
         Supplier: p.supplier || "-",
@@ -204,7 +205,7 @@ export default function FeedPage() {
       flockId: 0,
       feedTypeId: 0,
       quantity: 0,
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
     },
   });
 
@@ -628,7 +629,7 @@ export default function FeedPage() {
                     const type = feedTypes?.find(t => t.id === purchase.feedTypeId);
                     return (
                       <TableRow key={purchase.id}>
-                        <TableCell>{format(new Date(purchase.date), 'MMM d, yyyy')}</TableCell>
+                        <TableCell>{format(parseLocalDate(purchase.date), 'MMM d, yyyy')}</TableCell>
                         <TableCell>
                           <div className="font-medium">{type?.name || 'Unknown'}</div>
                           <div className="text-xs text-muted-foreground">{purchase.feedName || '-'}</div>
@@ -682,7 +683,7 @@ export default function FeedPage() {
                 flockId: 0,
                 feedTypeId: 0,
                 quantity: 0,
-                date: new Date().toISOString().split("T")[0],
+                date: todayLocal(),
               });
               setFeedOutDialogOpen(true);
             }} data-testid="button-add-feed-out">
@@ -731,7 +732,7 @@ export default function FeedPage() {
                   <TableBody>
                     {consumption.map((c) => (
                       <TableRow key={c.id} data-testid={`row-feedout-${c.id}`}>
-                        <TableCell>{format(new Date(c.date), "MMM d, yyyy")}</TableCell>
+                        <TableCell>{format(parseLocalDate(c.date), "MMM d, yyyy")}</TableCell>
                         <TableCell>{flocks?.find((f) => f.id === c.flockId)?.name ?? "-"}</TableCell>
                         <TableCell>{feedTypes?.find((t) => t.id === c.feedTypeId)?.name ?? "-"}</TableCell>
                         <TableCell className="text-right font-bold">{c.quantity.toLocaleString()}</TableCell>

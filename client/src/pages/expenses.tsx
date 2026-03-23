@@ -13,6 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertExpenseSchema } from "@shared/schema";
 import { Plus, Edit2, Trash2, Download } from "lucide-react";
 import { format } from "date-fns";
+import { parseLocalDate, todayLocal } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
 import type { Expense } from "@shared/schema";
@@ -56,7 +57,7 @@ export default function ExpensesPage() {
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
       category: "feed",
       amount: "0",
       notes: "",
@@ -66,7 +67,7 @@ export default function ExpensesPage() {
   const openAdd = () => {
     setEditingRecord(null);
     form.reset({
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
       category: "feed",
       amount: "0",
       notes: "",
@@ -121,7 +122,7 @@ export default function ExpensesPage() {
   const exportToExcel = () => {
     if (!expenses?.length) return;
     const rows = expenses.map((e) => ({
-      Date: format(new Date(e.date), "MMM d, yyyy"),
+      Date: format(parseLocalDate(e.date), "MMM d, yyyy"),
       Category: CATEGORIES.find((c) => c.value === e.category)?.label ?? e.category,
       Notes: e.notes ?? "",
       "Amount (FRW)": parseFloat(e.amount).toLocaleString(),
@@ -200,7 +201,7 @@ export default function ExpensesPage() {
               <TableBody>
                 {expenses.map((e) => (
                   <TableRow key={e.id} data-testid={`row-expense-${e.id}`}>
-                    <TableCell>{format(new Date(e.date), "MMM d, yyyy")}</TableCell>
+                    <TableCell>{format(parseLocalDate(e.date), "MMM d, yyyy")}</TableCell>
                     <TableCell>
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${CATEGORY_COLORS[e.category] ?? CATEGORY_COLORS.other}`}>
                         {CATEGORIES.find((c) => c.value === e.category)?.label ?? e.category}

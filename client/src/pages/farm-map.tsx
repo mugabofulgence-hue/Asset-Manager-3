@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Bird, Wheat, AlertTriangle, TrendingUp, X, MapPin, Activity, Egg, ChevronRight, Info } from "lucide-react";
 import { format } from "date-fns";
+import { parseLocalDate } from "@/lib/date-utils";
 import type { Flock } from "@shared/schema";
 
 // --- Static farm layout zones ---
@@ -513,7 +514,7 @@ export default function FarmMapPage() {
                   <div className="space-y-1.5">
                     {recentEggsForZone.map(ep => (
                       <div key={ep.id} className="flex justify-between items-center text-sm p-2 rounded-lg bg-muted/30">
-                        <span className="text-muted-foreground">{format(new Date(ep.date), "MMM d, yyyy")}</span>
+                        <span className="text-muted-foreground">{format(parseLocalDate(ep.date), "MMM d, yyyy")}</span>
                         <span className="font-bold">{ep.quantity.toLocaleString()} eggs</span>
                       </div>
                     ))}
@@ -530,7 +531,7 @@ export default function FarmMapPage() {
                   <div className="space-y-1.5">
                     {recentSalesForZone.map(s => (
                       <div key={s.id} className="flex justify-between items-center text-sm p-2 rounded-lg bg-muted/30">
-                        <span className="text-muted-foreground">{format(new Date(s.date), "MMM d, yyyy")}</span>
+                        <span className="text-muted-foreground">{format(parseLocalDate(s.date), "MMM d, yyyy")}</span>
                         <span className="font-bold text-green-600">FRW {parseFloat(s.totalAmount).toFixed(2)}</span>
                       </div>
                     ))}

@@ -11,6 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertIncomeSchema } from "@shared/schema";
 import { Plus, Wallet, TrendingUp, TrendingDown, DollarSign, Receipt, Trash2 } from "lucide-react";
 import { format } from "date-fns";
+import { parseLocalDate, todayLocal } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -49,7 +50,7 @@ export default function FinancialPage() {
     defaultValues: {
       source: "",
       amount: "0",
-      date: new Date().toISOString().split('T')[0],
+      date: todayLocal(),
       description: "",
       category: "Egg Sales",
       status: "Paid",
@@ -179,7 +180,7 @@ export default function FinancialPage() {
                 <TableBody>
                   {incomes?.map((i) => (
                     <TableRow key={i.id}>
-                      <TableCell>{format(new Date(i.date), 'MMM d, yyyy')}</TableCell>
+                      <TableCell>{format(parseLocalDate(i.date), 'MMM d, yyyy')}</TableCell>
                       <TableCell className="font-medium">{i.source}</TableCell>
                       <TableCell>{i.category}</TableCell>
                       <TableCell>
@@ -226,7 +227,7 @@ export default function FinancialPage() {
                 <TableBody>
                   {financialExpenses.map((e) => (
                     <TableRow key={e.id}>
-                      <TableCell>{format(new Date(e.date), 'MMM d, yyyy')}</TableCell>
+                      <TableCell>{format(parseLocalDate(e.date), 'MMM d, yyyy')}</TableCell>
                       <TableCell className="capitalize">{e.category.replace('_', ' ')}</TableCell>
                       <TableCell>{e.notes || "-"}</TableCell>
                       <TableCell className="text-right font-bold text-rose-600">-FRW {Number(e.amount).toLocaleString()}</TableCell>

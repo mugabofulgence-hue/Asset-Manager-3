@@ -19,6 +19,7 @@ import { z } from "zod";
 import { Plus, Edit2, Trash2, Package, ShoppingCart, FlaskConical } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { parseLocalDate, todayLocal } from "@/lib/date-utils";
 
 const UNIT_OPTIONS = ["kg", "liter", "bag", "piece", "box", "ton", "gram", "ml"];
 
@@ -119,7 +120,7 @@ export default function RawMaterialsPage() {
       unitPrice: "",
       totalCost: "",
       supplier: "",
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
     },
   });
 
@@ -148,7 +149,7 @@ export default function RawMaterialsPage() {
       unitPrice: "",
       totalCost: "",
       supplier: "",
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
     });
     setPurchaseDialogOpen(true);
   };
@@ -180,7 +181,7 @@ export default function RawMaterialsPage() {
       materialName: "",
       quantityUsed: "",
       productionBatch: "",
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
     },
   });
 
@@ -199,7 +200,7 @@ export default function RawMaterialsPage() {
       materialName: "",
       quantityUsed: "",
       productionBatch: "",
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
     });
     setUsageDialogOpen(true);
   };
@@ -372,7 +373,7 @@ export default function RawMaterialsPage() {
                   <TableBody>
                     {purchases.map((p) => (
                       <TableRow key={p.id} data-testid={`row-purchase-${p.id}`}>
-                        <TableCell>{format(new Date(p.date), "MMM d, yyyy")}</TableCell>
+                        <TableCell>{format(parseLocalDate(p.date), "MMM d, yyyy")}</TableCell>
                         <TableCell className="font-medium">{p.materialName}</TableCell>
                         <TableCell>{p.supplier || "-"}</TableCell>
                         <TableCell className="text-right">{parseFloat(p.quantity).toLocaleString()}</TableCell>
@@ -420,7 +421,7 @@ export default function RawMaterialsPage() {
                   <TableBody>
                     {usageRecords.map((u) => (
                       <TableRow key={u.id} data-testid={`row-usage-${u.id}`}>
-                        <TableCell>{format(new Date(u.date), "MMM d, yyyy")}</TableCell>
+                        <TableCell>{format(parseLocalDate(u.date), "MMM d, yyyy")}</TableCell>
                         <TableCell className="font-medium">{u.materialName}</TableCell>
                         <TableCell>{u.productionBatch || "-"}</TableCell>
                         <TableCell className="text-right">{parseFloat(u.quantityUsed).toLocaleString()}</TableCell>

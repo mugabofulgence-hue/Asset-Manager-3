@@ -12,6 +12,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertEggProductionSchema } from "@shared/schema";
 import { Plus, Edit2, Trash2, Download } from "lucide-react";
 import { format } from "date-fns";
+import { parseLocalDate, todayLocal } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
 import type { EggProduction } from "@shared/schema";
@@ -39,7 +40,7 @@ export default function EggsPage() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       flockId: 0,
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
       quantity: 0,
       damaged: 0,
     },
@@ -49,7 +50,7 @@ export default function EggsPage() {
     setEditingRecord(null);
     form.reset({
       flockId: 0,
-      date: new Date().toISOString().split("T")[0],
+      date: todayLocal(),
       quantity: 0,
       damaged: 0,
     });
@@ -103,7 +104,7 @@ export default function EggsPage() {
   const exportToExcel = () => {
     if (!production?.length) return;
     const rows = production.map((p) => ({
-      Date: format(new Date(p.date), "MMM d, yyyy"),
+      Date: format(parseLocalDate(p.date), "MMM d, yyyy"),
       Flock: flocks?.find((f) => f.id === p.flockId)?.name ?? p.flockId,
       "Total Eggs": p.quantity,
       Damaged: p.damaged ?? 0,
@@ -181,7 +182,7 @@ export default function EggsPage() {
               <TableBody>
                 {production.map((p) => (
                   <TableRow key={p.id} data-testid={`row-egg-${p.id}`}>
-                    <TableCell>{format(new Date(p.date), "MMM d, yyyy")}</TableCell>
+                    <TableCell>{format(parseLocalDate(p.date), "MMM d, yyyy")}</TableCell>
                     <TableCell>{flocks?.find((f) => f.id === p.flockId)?.name ?? "-"}</TableCell>
                     <TableCell className="text-right font-medium">{p.quantity}</TableCell>
                     <TableCell className="text-right text-destructive">{p.damaged ?? 0}</TableCell>

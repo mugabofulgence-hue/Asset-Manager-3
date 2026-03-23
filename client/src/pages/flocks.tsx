@@ -10,6 +10,7 @@ import { insertFlockSchema, type Flock } from "@shared/schema";
 import { Plus, Bird, Calendar, Hash, Edit2, Trash2, CheckCircle, XCircle } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
+import { todayLocal } from "@/lib/date-utils";
 import { z } from "zod";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -28,7 +29,7 @@ export default function FlocksPage() {
   const formSchema = insertFlockSchema.extend({
     birdCount: z.coerce.number().min(0),
     farmId: z.coerce.number().default(1),
-    startDate: z.string().transform(str => new Date(str).toISOString().split('T')[0]).or(z.date()), 
+    startDate: z.string(),
   });
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -38,7 +39,7 @@ export default function FlocksPage() {
       breed: "",
       birdCount: 0,
       farmId: 1,
-      startDate: new Date().toISOString().split('T')[0],
+      startDate: todayLocal(),
     },
   });
 
@@ -70,7 +71,7 @@ export default function FlocksPage() {
       breed: flock.breed || "",
       birdCount: flock.birdCount,
       farmId: flock.farmId,
-      startDate: flock.startDate ? new Date(flock.startDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+      startDate: flock.startDate ? flock.startDate : todayLocal(),
     });
     setIsOpen(true);
   };
