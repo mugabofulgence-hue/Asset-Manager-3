@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertEggProductionSchema } from "@shared/schema";
-import { Plus, Edit2, Trash2, Download } from "lucide-react";
+import { Plus, Edit2, Trash2, Download, Printer } from "lucide-react";
 import { format } from "date-fns";
 import { parseLocalDate, todayLocal } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
@@ -101,6 +101,8 @@ export default function EggsPage() {
     }
   };
 
+  const handlePrint = () => window.print();
+
   const exportToExcel = () => {
     if (!production?.length) return;
     const rows = production.map((p) => ({
@@ -123,12 +125,15 @@ export default function EggsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center print:hidden">
         <div>
           <h1 className="text-3xl font-display font-bold">Egg Production</h1>
           <p className="text-muted-foreground">Monitor daily egg collection across flocks.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 print:hidden">
+          <Button variant="outline" onClick={handlePrint} data-testid="button-print-eggs">
+            <Printer className="w-4 h-4 mr-2" /> Print
+          </Button>
           <Button variant="outline" onClick={exportToExcel} data-testid="button-export-excel">
             <Download className="w-4 h-4 mr-2" /> Export Excel
           </Button>
@@ -138,8 +143,20 @@ export default function EggsPage() {
         </div>
       </div>
 
+      {/* Print-only header */}
+      <div className="hidden print:block mb-6">
+        <h2 className="text-2xl font-bold">Egg Production Report</h2>
+        <p className="text-sm text-gray-600">Printed on: {format(new Date(), "MMMM d, yyyy 'at' h:mm a")}</p>
+        <div className="flex gap-8 mt-1">
+          <p className="text-sm text-gray-600">Total Eggs: <strong>{totalEggs.toLocaleString()}</strong></p>
+          <p className="text-sm text-gray-600">Damaged: <strong>{totalDamaged.toLocaleString()}</strong></p>
+          <p className="text-sm text-gray-600">Net Good: <strong>{totalNet.toLocaleString()}</strong></p>
+        </div>
+        <hr className="my-3" />
+      </div>
+
       {/* Summary strip */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-4 print:hidden">
         <Card>
           <CardContent className="pt-5">
             <p className="text-sm text-muted-foreground">Total Eggs</p>
@@ -176,7 +193,7 @@ export default function EggsPage() {
                   <TableHead className="text-right">Quantity</TableHead>
                   <TableHead className="text-right">Damaged</TableHead>
                   <TableHead className="text-right">Net Good</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-right print:hidden">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -187,7 +204,7 @@ export default function EggsPage() {
                     <TableCell className="text-right font-medium">{p.quantity}</TableCell>
                     <TableCell className="text-right text-destructive">{p.damaged ?? 0}</TableCell>
                     <TableCell className="text-right font-bold text-primary">{p.quantity - (p.damaged ?? 0)}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right print:hidden">
                       <div className="flex justify-end gap-1">
                         <Button
                           variant="ghost"
@@ -212,6 +229,15 @@ export default function EggsPage() {
                   </TableRow>
                 ))}
               </TableBody>
+              <tfoot>
+                <tr className="border-t-2 border-border bg-muted/40">
+                  <td colSpan={2} className="px-4 py-3 text-sm font-bold text-right">TOTAL</td>
+                  <td className="px-4 py-3 text-right font-bold text-base">{totalEggs.toLocaleString()}</td>
+                  <td className="px-4 py-3 text-right font-bold text-destructive text-base">{totalDamaged.toLocaleString()}</td>
+                  <td className="px-4 py-3 text-right font-bold text-primary text-base">{totalNet.toLocaleString()}</td>
+                  <td className="print:hidden" />
+                </tr>
+              </tfoot>
             </Table>
           )}
         </CardContent>
