@@ -83,6 +83,7 @@ export default function ReportsPage() {
   // --- Filtered data ---
   const filteredSales = useMemo(() => (sales || []).filter(s => inRange(s.date)), [sales, dateFrom, dateTo]);
   const filteredExpenses = useMemo(() => (expenses || []).filter(e => inRange(e.date)), [expenses, dateFrom, dateTo]);
+  const filteredFeedPurchases = useMemo(() => (feedPurchases || []).filter(f => inRange(f.date)), [feedPurchases, dateFrom, dateTo]);
   const filteredEggs = useMemo(() => (eggProduction || []).filter(e => inRange(e.date)), [eggProduction, dateFrom, dateTo]);
   const filteredIncomes = useMemo(() => (incomes || []).filter(i => inRange(i.date)), [incomes, dateFrom, dateTo]);
 
@@ -93,12 +94,24 @@ export default function ReportsPage() {
     ? filteredSales.reduce((sum, s) => sum + parseFloat(s.pricePerUnit), 0) / filteredSales.length
     : 0;
 
-  // --- Expense summary ---
-  const totalExpenses = filteredExpenses.reduce((sum, e) => sum + parseFloat(e.amount), 0);
+  // --- Expense summary (manual expenses + feed purchases) ---
+  const totalManualExpenses = filteredExpenses.reduce((sum, e) => sum + parseFloat(e.amount), 0);
+  const totalFeedCost = filteredFeedPurchases.reduce((sum, f) => sum + parseFloat(String(f.totalCost)), 0);
+  const totalExpenses = totalManualExpenses + totalFeedCost;
+
   const expenseByCategory = filteredExpenses.reduce((acc: Record<string, number>, e) => {
     acc[e.category] = (acc[e.category] || 0) + parseFloat(e.amount);
     return acc;
-  }, {});
+  }, {} as Record<string, number>);
+  if (totalFeedCost > 0) {
+    expenseByCategory["feed_purchase"] = (expenseByCategory["feed_purchase"] || 0) + totalFeedCost;
+  }
+
+  // --- Unified expense rows (manual + feed) sorted by date desc ---
+  const allExpenseRows: Array<{ id: string; date: string; category: string; notes: string; amount: number }> = [
+    ...filteredExpenses.map(e => ({ id: `exp-${e.id}`, date: e.date, category: e.category, notes: e.notes || "—", amount: parseFloat(e.amount) })),
+    ...filteredFeedPurchases.map(f => ({ id: `feed-${f.id}`, date: f.date, category: "feed_purchase", notes: `${f.feedName || "Feed"}${f.supplier ? ` · ${f.supplier}` : ""} (${Number(f.quantity).toLocaleString()} kg)`, amount: parseFloat(String(f.totalCost)) })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
 
   // --- Stock summary ---
   const totalStockValue = (stockSummary || []).reduce((sum: number, s: any) =>
@@ -136,7 +149,7 @@ export default function ReportsPage() {
                 const rows = filteredSales.map(s => [format(parseISO(s.date), "MMM d, yyyy"), s.type || "eggs", s.buyer || "-", s.quantity, `FRW ${parseFloat(s.pricePerUnit).toFixed(2)}`, `FRW ${parseFloat(s.totalAmount).toFixed(2)}`]);
                 exportToExcel(rows, ["Date", "Type", "Buyer", "Quantity", "Unit Price", "Total"], ["", "", "", "", "TOTAL:", `FRW ${totalSales.toFixed(2)}`], "Sales_Report");
               } else if (activeTab === "expenses") {
-                const rows = filteredExpenses.map(e => [format(parseISO(e.date), "MMM d, yyyy"), e.category, e.notes || "-", `FRW ${parseFloat(e.amount).toFixed(2)}`]);
+                const rows = allExpenseRows.map(e => [format(parseISO(e.date), "MMM d, yyyy"), e.category.replace(/_/g, " "), e.notes, `FRW ${e.amount.toFixed(2)}`]);
                 exportToExcel(rows, ["Date", "Category", "Notes", "Amount"], ["", "", "TOTAL:", `FRW ${totalExpenses.toFixed(2)}`], "Expense_Report");
               } else {
                 const rows = (stockSummary || []).map((s: any) => [s.name, s.category, s.stockBalance, s.unit, s.minimumStockLevel, s.reorderPoint, `FRW ${parseFloat(s.costPerUnit).toFixed(2)}`, s.isCriticalStock ? "Critical" : s.isLowStock ? "Low" : "OK"]);
@@ -184,7 +197,7 @@ export default function ReportsPage() {
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1"><TrendingDown className="w-3 h-3" /> Total Expenses</p>
             <p className="text-2xl font-bold mt-1 text-red-600">FRW {totalExpenses.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">{filteredExpenses.length} records</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{allExpenseRows.length} records (incl. feed)</p>
           </CardContent>
         </Card>
         <Card className={`border-l-4 ${netProfit >= 0 ? "border-l-blue-500" : "border-l-orange-500"}`}>
@@ -324,20 +337,20 @@ export default function ReportsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredExpenses.length === 0 ? (
+                    {allExpenseRows.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="text-center py-10 text-muted-foreground">No expense records in this date range</TableCell>
                       </TableRow>
                     ) : (
                       <>
-                        {filteredExpenses.map(e => (
+                        {allExpenseRows.map(e => (
                           <TableRow key={e.id}>
                             <TableCell>{format(parseISO(e.date), "MMM d, yyyy")}</TableCell>
                             <TableCell>
                               <Badge variant="outline" className="capitalize">{e.category.replace(/_/g, " ")}</Badge>
                             </TableCell>
-                            <TableCell className="text-muted-foreground">{e.notes || "—"}</TableCell>
-                            <TableCell className="text-right font-bold text-red-600">FRW {parseFloat(e.amount).toFixed(2)}</TableCell>
+                            <TableCell className="text-muted-foreground">{e.notes}</TableCell>
+                            <TableCell className="text-right font-bold text-red-600">FRW {e.amount.toFixed(2)}</TableCell>
                           </TableRow>
                         ))}
                         <TableRow className="bg-muted/50 font-bold">
