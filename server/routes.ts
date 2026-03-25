@@ -133,6 +133,19 @@ export async function registerRoutes(
         updateData.accountExpiresAt = accountExpiresAt ? new Date(accountExpiresAt) : null;
       }
       const user = await storage.updateUser(id, updateData);
+
+      // When a user is activated, ensure they have a personal farm so they can start immediately
+      if (status === 'active') {
+        const existingFarms = await db.select().from(farms).where(eq(farms.userId, id));
+        if (existingFarms.length === 0) {
+          await storage.createFarm({
+            name: `${user.name || user.username}'s Farm`,
+            location: "",
+            userId: user.id,
+          });
+        }
+      }
+
       res.json(user);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -171,7 +184,29 @@ export async function registerRoutes(
   app.post(api.flocks.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.flocks.create.input.parse(req.body);
-      const flock = await storage.createFlock({ ...input, userId: (req.user as any).id });
+      const userId = (req.user as any).id;
+
+      // Ensure the farmId belongs to the requesting user — or auto-assign their personal farm
+      let farmId = input.farmId;
+      const userFarms = await db.select().from(farms).where(eq(farms.userId, userId));
+      const farmBelongsToUser = userFarms.some((f) => f.id === farmId);
+
+      if (!farmBelongsToUser) {
+        // Use the user's first farm, or create one if they don't have any
+        if (userFarms.length > 0) {
+          farmId = userFarms[0].id;
+        } else {
+          const userRecord = await storage.getUser(userId);
+          const newFarm = await storage.createFarm({
+            name: `${userRecord?.name || userRecord?.username || 'User'}'s Farm`,
+            location: "",
+            userId,
+          });
+          farmId = newFarm.id;
+        }
+      }
+
+      const flock = await storage.createFlock({ ...input, farmId, userId });
       res.status(201).json(flock);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
