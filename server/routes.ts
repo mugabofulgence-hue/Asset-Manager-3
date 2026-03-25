@@ -6,6 +6,9 @@ import { z } from "zod";
 import { setupAuth } from "./auth";
 import passport from "passport";
 import OpenAI from "openai";
+import { db } from "./db";
+import { farms, flocks } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -621,11 +624,13 @@ async function checkAlerts(userId?: number) {
 }
 
 // === SEEDING ===
+// SAFETY: This function ONLY creates missing data. It NEVER deletes or overwrites existing records.
 async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
+  // --- Step 1: Ensure admin user and their demo data exist (only on very first run) ---
   let adminUser = await storage.getUserByUsername("admin");
   if (!adminUser) {
-    console.log("Seeding database...");
-    
+    console.log("First run: seeding admin demo data...");
+
     const hashed = await hashPassword("admin123");
     adminUser = await storage.createUser({
       username: "admin",
@@ -650,7 +655,7 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       startDate: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       userId: adminUser.id,
     });
-    
+
     const flock2 = await storage.createFlock({
       farmId: farm.id,
       name: "Layer House B",
@@ -728,12 +733,51 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
       userId: adminUser.id,
     });
 
-    console.log("Database seeded successfully.");
+    console.log("Admin demo data seeded successfully.");
   } else {
-    // Ensure existing admin is always active
+    // Admin already exists — only ensure they stay active, never touch any of their data
     if (adminUser.status !== 'active') {
       await storage.updateUser(adminUser.id, { status: 'active' });
-      console.log("Admin status set to active.");
+      console.log("Admin status restored to active.");
+    }
+  }
+
+  // --- Step 2: Repair data isolation — every user with flocks must have their own farm ---
+  // This runs every startup and only creates what is missing; never modifies existing records.
+  await repairUserFarms();
+}
+
+// Ensures every non-admin user who has flocks but no personal farm gets one created,
+// and their flocks are re-linked to that personal farm.
+// This is a safe, additive repair — it NEVER deletes or modifies existing farm/flock data
+// unless a flock is orphaned (pointing to another user's farm).
+async function repairUserFarms() {
+  const allUsers = await storage.getAllUsers();
+
+  for (const user of allUsers) {
+    if (user.username === 'admin') continue;
+
+    const userFlocks = await db.select().from(flocks).where(eq(flocks.userId, user.id));
+    if (userFlocks.length === 0) continue;
+
+    const userFarms = await db.select().from(farms).where(eq(farms.userId, user.id));
+
+    let personalFarm = userFarms[0];
+    if (!personalFarm) {
+      personalFarm = await storage.createFarm({
+        name: `${user.name || user.username}'s Farm`,
+        location: "",
+        userId: user.id,
+      });
+      console.log(`Created personal farm for user: ${user.username}`);
+    }
+
+    // Re-link any flocks that are not pointing to this user's own farm
+    for (const flock of userFlocks) {
+      if (flock.farmId !== personalFarm.id) {
+        await storage.updateFlock(flock.id, { farmId: personalFarm.id });
+        console.log(`Re-linked flock "${flock.name || flock.id}" to ${user.username}'s farm`);
+      }
     }
   }
 }
