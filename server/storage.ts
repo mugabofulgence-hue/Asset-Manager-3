@@ -8,7 +8,7 @@ import {
   type Expense, type Income, type RawMaterial, type RawMaterialPurchase, type RawMaterialUsage, type Alert,
   type InsertUser
 } from "@shared/schema";
-import { eq, sum, desc, sql, and, gte, isNull, or } from "drizzle-orm";
+import { eq, sum, desc, sql, and, gte } from "drizzle-orm";
 
 export interface IStorage {
   // User
@@ -111,10 +111,10 @@ export interface IStorage {
   }>;
 }
 
-// Helper: build userId filter condition
+// Helper: build strict userId filter — only returns records belonging to the given user
 function userFilter(table: any, userId?: number) {
   if (userId === undefined) return undefined;
-  return or(eq(table.userId, userId), isNull(table.userId));
+  return eq(table.userId, userId);
 }
 
 export class DatabaseStorage implements IStorage {
@@ -240,11 +240,11 @@ export class DatabaseStorage implements IStorage {
 
   async getFeedStock(feedTypeId: number, userId?: number): Promise<number> {
     const purchaseFilter = userId !== undefined
-      ? and(eq(feedPurchases.feedTypeId, feedTypeId), or(eq(feedPurchases.userId, userId), isNull(feedPurchases.userId)))
+      ? and(eq(feedPurchases.feedTypeId, feedTypeId), eq(feedPurchases.userId, userId))
       : eq(feedPurchases.feedTypeId, feedTypeId);
 
     const consumptionFilter = userId !== undefined
-      ? and(eq(feedConsumption.feedTypeId, feedTypeId), or(eq(feedConsumption.userId, userId), isNull(feedConsumption.userId)))
+      ? and(eq(feedConsumption.feedTypeId, feedTypeId), eq(feedConsumption.userId, userId))
       : eq(feedConsumption.feedTypeId, feedTypeId);
 
     const [purchased] = await db.select({ value: sum(feedPurchases.quantity) })
@@ -299,7 +299,7 @@ export class DatabaseStorage implements IStorage {
     const prodFilter = userId !== undefined
       ? and(
           flockId ? eq(eggProduction.flockId, flockId) : sql`true`,
-          or(eq(eggProduction.userId, userId), isNull(eggProduction.userId))
+          eq(eggProduction.userId, userId)
         )
       : flockId ? eq(eggProduction.flockId, flockId) : undefined;
 
@@ -307,7 +307,7 @@ export class DatabaseStorage implements IStorage {
       ? and(
           eq(sales.type, 'eggs'),
           flockId ? eq(sales.flockId, flockId) : sql`true`,
-          or(eq(sales.userId, userId), isNull(sales.userId))
+          eq(sales.userId, userId)
         )
       : and(
           eq(sales.type, 'eggs'),
@@ -330,7 +330,7 @@ export class DatabaseStorage implements IStorage {
   async getEggProductionToday(userId?: number): Promise<number> {
     const today = new Date().toISOString().split('T')[0];
     const filter = userId !== undefined
-      ? and(eq(eggProduction.date, today), or(eq(eggProduction.userId, userId), isNull(eggProduction.userId)))
+      ? and(eq(eggProduction.date, today), eq(eggProduction.userId, userId))
       : eq(eggProduction.date, today);
 
     const [produced] = await db.select({ value: sum(eggProduction.quantity) })
@@ -351,7 +351,7 @@ export class DatabaseStorage implements IStorage {
     const dateStr = thirtyDaysAgo.toISOString().split('T')[0];
     
     const filter = userId !== undefined
-      ? and(gte(sales.date, dateStr), or(eq(sales.userId, userId), isNull(sales.userId)))
+      ? and(gte(sales.date, dateStr), eq(sales.userId, userId))
       : gte(sales.date, dateStr);
 
     const [result] = await db.select({ value: sum(sales.totalAmount) })
@@ -491,7 +491,7 @@ export class DatabaseStorage implements IStorage {
 
   async getUnreadAlertsCount(userId?: number): Promise<number> {
     const filter = userId !== undefined
-      ? and(eq(alerts.isRead, false), or(eq(alerts.userId, userId), isNull(alerts.userId)))
+      ? and(eq(alerts.isRead, false), eq(alerts.userId, userId))
       : eq(alerts.isRead, false);
 
     const [result] = await db.select({ count: sql<number>`count(*)` })
@@ -512,7 +512,7 @@ export class DatabaseStorage implements IStorage {
 
   async getExistingAlert(type: string, message: string, userId?: number): Promise<Alert | undefined> {
     const filter = userId !== undefined
-      ? and(eq(alerts.type, type), eq(alerts.message, message), eq(alerts.isRead, false), or(eq(alerts.userId, userId), isNull(alerts.userId)))
+      ? and(eq(alerts.type, type), eq(alerts.message, message), eq(alerts.isRead, false), eq(alerts.userId, userId))
       : and(eq(alerts.type, type), eq(alerts.message, message), eq(alerts.isRead, false));
 
     const [alert] = await db.select().from(alerts).where(filter);
@@ -578,15 +578,15 @@ export class DatabaseStorage implements IStorage {
     const dateStr = dateLimit.toISOString().split('T')[0];
 
     const salesFilter = userId !== undefined
-      ? and(gte(sales.date, dateStr), or(eq(sales.userId, userId), isNull(sales.userId)))
+      ? and(gte(sales.date, dateStr), eq(sales.userId, userId))
       : gte(sales.date, dateStr);
 
     const feedFilter = userId !== undefined
-      ? and(gte(feedPurchases.date, dateStr), or(eq(feedPurchases.userId, userId), isNull(feedPurchases.userId)))
+      ? and(gte(feedPurchases.date, dateStr), eq(feedPurchases.userId, userId))
       : gte(feedPurchases.date, dateStr);
 
     const expenseFilter = userId !== undefined
-      ? and(gte(expenses.date, dateStr), or(eq(expenses.userId, userId), isNull(expenses.userId)))
+      ? and(gte(expenses.date, dateStr), eq(expenses.userId, userId))
       : gte(expenses.date, dateStr);
 
     const [salesResult] = await db.select({ value: sum(sales.totalAmount) }).from(sales).where(salesFilter);

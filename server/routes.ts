@@ -107,10 +107,9 @@ export async function registerRoutes(
     next();
   };
 
-  // Helper: get scoped userId (admin sees all, others see their own data)
+  // Helper: every user (including admin) is strictly scoped to their own data
   const getScopeUserId = (req: any): number | undefined => {
-    const user = req.user as any;
-    return user?.role === 'admin' ? undefined : user?.id;
+    return (req.user as any)?.id;
   };
 
   // === ADMIN: USER MANAGEMENT ===
@@ -197,14 +196,16 @@ export async function registerRoutes(
   });
 
   app.patch("/api/flocks/:id/approve", requireAuth, async (req, res) => {
-    if ((req.user as any)?.role !== 'admin' && (req.user as any)?.role !== 'manager') {
-      return res.status(403).json({ message: "Unauthorized to approve" });
+    const flock = await storage.getFlock(Number(req.params.id));
+    if (!flock) return res.status(404).json({ message: "Flock not found" });
+    if (flock.userId !== (req.user as any).id) {
+      return res.status(403).json({ message: "You can only approve your own flocks" });
     }
-    const flock = await storage.updateFlock(Number(req.params.id), { 
+    const updated = await storage.updateFlock(Number(req.params.id), { 
       status: req.body.status,
       approvedBy: (req.user as any).id 
     } as any);
-    res.json(flock);
+    res.json(updated);
   });
 
   // === FEED ===
@@ -279,14 +280,16 @@ export async function registerRoutes(
   });
 
   app.patch("/api/feed/purchases/:id/approve", requireAuth, async (req, res) => {
-    if ((req.user as any)?.role !== 'admin' && (req.user as any)?.role !== 'manager') {
-      return res.status(403).json({ message: "Unauthorized to approve" });
+    const purchase = await storage.getFeedPurchase(Number(req.params.id));
+    if (!purchase) return res.status(404).json({ message: "Purchase not found" });
+    if (purchase.userId !== (req.user as any).id) {
+      return res.status(403).json({ message: "You can only approve your own feed purchases" });
     }
-    const purchase = await storage.updateFeedPurchase(Number(req.params.id), { 
+    const updated = await storage.updateFeedPurchase(Number(req.params.id), { 
       status: req.body.status,
       approvedBy: (req.user as any).id 
     } as any);
-    res.json(purchase);
+    res.json(updated);
   });
 
   app.get(api.feed.consumption.list.path, requireAuth, async (req, res) => {
@@ -589,7 +592,12 @@ export async function registerRoutes(
 
   // === SEED & ALERTS ===
   await seedDatabase(hashPassword);
-  checkAlerts().catch(console.error);
+  // Run alert checks for every active user so each user gets their own scoped alerts
+  storage.getAllUsers().then(async (allUsers) => {
+    for (const u of allUsers) {
+      if (u.status === 'active') await checkAlerts(u.id).catch(console.error);
+    }
+  }).catch(console.error);
 
   return httpServer;
 }
