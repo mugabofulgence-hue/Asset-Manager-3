@@ -9,6 +9,7 @@ import OpenAI from "openai";
 import { db } from "./db";
 import { farms, flocks } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import { seedComprehensive } from "./seed";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -626,6 +627,9 @@ export async function registerRoutes(
   });
 
   // === SEED & ALERTS ===
+  // Run comprehensive seed first (restores all live data on any fresh/remixed DB)
+  await seedComprehensive();
+  // Then run the standard seed (admin creation guard + farm repair)
   await seedDatabase(hashPassword);
   // Run alert checks for every active user so each user gets their own scoped alerts
   storage.getAllUsers().then(async (allUsers) => {
