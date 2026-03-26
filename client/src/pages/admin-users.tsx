@@ -1,12 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { format } from "date-fns";
-import { Loader2, CheckCircle, XCircle, Clock, ShieldCheck, UserX, Edit2, Save, X } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, Clock, ShieldCheck, UserX, Edit2, Save, X, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Redirect } from "wouter";
@@ -55,6 +59,23 @@ function UserRow({ user, currentUserId }: { user: User; currentUserId: number })
     },
     onError: () => {
       toast({ title: "Failed to update user", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/admin/users/${user.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.message || "Delete failed");
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      toast({ title: `${user.name || user.username} has been deleted.` });
+    },
+    onError: (err: any) => {
+      toast({ title: err.message || "Failed to delete user", variant: "destructive" });
     },
   });
 
@@ -191,6 +212,41 @@ function UserRow({ user, currentUserId }: { user: User; currentUserId: number })
                 >
                   <Edit2 className="w-3 h-3 mr-1" />Edit
                 </Button>
+
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      data-testid={`button-delete-${user.id}`}
+                      size="sm"
+                      variant="ghost"
+                      disabled={deleteMutation.isPending}
+                      className="h-7 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      {deleteMutation.isPending
+                        ? <Loader2 className="w-3 h-3 animate-spin" />
+                        : <><Trash2 className="w-3 h-3 mr-1" />Delete</>
+                      }
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete user account?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete <strong>{user.name || user.username}</strong> and all their data (farms, flocks, sales, expenses, feed records). This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        data-testid={`button-confirm-delete-${user.id}`}
+                        className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                        onClick={() => deleteMutation.mutate()}
+                      >
+                        Yes, delete permanently
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </>
             )}
           </div>

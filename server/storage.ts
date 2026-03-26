@@ -142,6 +142,10 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async deleteUser(id: number): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
+  }
+
   async getFarms(userId?: number): Promise<Farm[]> {
     const filter = userFilter(farms, userId);
     if (filter) return await db.select().from(farms).where(filter);

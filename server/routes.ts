@@ -153,6 +153,33 @@ export async function registerRoutes(
     }
   });
 
+  app.delete('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const targetId = Number(req.params.id);
+      const requesterId = (req.user as any).id;
+
+      // Cannot delete yourself
+      if (targetId === requesterId) {
+        return res.status(400).json({ message: "You cannot delete your own account." });
+      }
+      // Cannot delete the primary admin (id 1)
+      if (targetId === 1) {
+        return res.status(400).json({ message: "The primary admin account cannot be deleted." });
+      }
+      // Confirm target exists
+      const target = await storage.getUser(targetId);
+      if (!target) {
+        return res.status(404).json({ message: "User not found." });
+      }
+
+      await storage.deleteUser(targetId);
+      res.sendStatus(204);
+    } catch (err) {
+      console.error("Delete user error:", err);
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
   // === FARMS ===
   app.get(api.farms.list.path, requireAuth, async (req, res) => {
     const farmsData = await storage.getFarms(getScopeUserId(req));
