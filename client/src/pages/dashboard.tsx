@@ -1,11 +1,13 @@
-import { useDashboardStats, useAlerts } from "@/hooks/use-farm-data";
+import { useDashboardStats, useAlerts, useEggProduction } from "@/hooks/use-farm-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Activity, Bird, Egg, Wheat, AlertTriangle, TrendingUp, DollarSign } from "lucide-react";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Info } from "lucide-react";
+import { useMemo } from "react";
+import { format, subDays } from "date-fns";
 
 function StatCard({ title, value, icon: Icon, trend, className, info }: any) {
   return (
@@ -49,6 +51,31 @@ function StatCard({ title, value, icon: Icon, trend, className, info }: any) {
 export default function Dashboard() {
   const { data: stats, isLoading } = useDashboardStats() as { data: any, isLoading: boolean };
   const { data: alerts } = useAlerts();
+  const { data: eggRecords = [] } = useEggProduction();
+
+  // Build a 14-day rolling production trend from real egg production data
+  const productionData = useMemo(() => {
+    const today = new Date();
+    // Sum production per date string
+    const byDate: Record<string, number> = {};
+    for (const rec of eggRecords) {
+      const key = rec.date;
+      byDate[key] = (byDate[key] || 0) + rec.quantity;
+    }
+    // Build 14-day window (oldest → newest)
+    const days = Array.from({ length: 14 }, (_, i) => {
+      const d = subDays(today, 13 - i);
+      const key = format(d, "yyyy-MM-dd");
+      return {
+        name: format(d, "MMM d"),
+        eggs: byDate[key] ?? 0,
+      };
+    });
+    // If all zeros, return empty array so we can show a message
+    return days;
+  }, [eggRecords]);
+
+  const hasProductionData = productionData.some(d => d.eggs > 0);
 
   if (isLoading) {
     return (
@@ -60,17 +87,6 @@ export default function Dashboard() {
       </div>
     );
   }
-
-  // Mock data for chart - in a real app this would come from the API
-  const productionData = [
-    { name: 'Mon', eggs: 4000 },
-    { name: 'Tue', eggs: 3000 },
-    { name: 'Wed', eggs: 2000 },
-    { name: 'Thu', eggs: 2780 },
-    { name: 'Fri', eggs: 1890 },
-    { name: 'Sat', eggs: 2390 },
-    { name: 'Sun', eggs: 3490 },
-  ];
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -175,48 +191,63 @@ export default function Dashboard() {
         {/* Main Chart */}
         <Card className="lg:col-span-2 shadow-lg border-border/50">
           <CardHeader>
-            <CardTitle>Production Trends</CardTitle>
-            <CardDescription>Daily egg production over the last 7 days</CardDescription>
+            <CardTitle className="flex items-center gap-2">
+              <Egg className="w-4 h-4 text-amber-500" />
+              Production Trends
+            </CardTitle>
+            <CardDescription>Daily egg production — last 14 days (your records only)</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[300px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={productionData}>
-                  <defs>
-                    <linearGradient id="colorEggs" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--accent))" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="hsl(var(--accent))" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis 
-                    dataKey="name" 
-                    stroke="hsl(var(--muted-foreground))" 
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false} 
-                  />
-                  <YAxis 
-                    stroke="hsl(var(--muted-foreground))" 
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false} 
-                    tickFormatter={(value) => `${value}`} 
-                  />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                    itemStyle={{ color: 'hsl(var(--foreground))' }}
-                  />
-                  <Area 
-                    type="monotone" 
-                    dataKey="eggs" 
-                    stroke="hsl(var(--accent))" 
-                    strokeWidth={3}
-                    fillOpacity={1} 
-                    fill="url(#colorEggs)" 
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              {hasProductionData ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={productionData}>
+                    <defs>
+                      <linearGradient id="colorEggs" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="hsl(var(--accent))" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="hsl(var(--accent))" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis
+                      dataKey="name"
+                      stroke="hsl(var(--muted-foreground))"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      interval={1}
+                    />
+                    <YAxis
+                      stroke="hsl(var(--muted-foreground))"
+                      fontSize={12}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(v) => v.toLocaleString()}
+                    />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                      itemStyle={{ color: 'hsl(var(--foreground))' }}
+                      formatter={(value: number) => [value.toLocaleString() + " eggs", "Produced"]}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="eggs"
+                      stroke="hsl(var(--accent))"
+                      strokeWidth={3}
+                      fillOpacity={1}
+                      fill="url(#colorEggs)"
+                      dot={{ r: 4, fill: "hsl(var(--accent))", strokeWidth: 0 }}
+                      activeDot={{ r: 6 }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-2">
+                  <Egg className="w-10 h-10 opacity-20" />
+                  <p className="text-sm font-medium">No egg production records yet</p>
+                  <p className="text-xs">Records you add in the Eggs tab will appear here automatically.</p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
