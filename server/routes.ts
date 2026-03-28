@@ -693,8 +693,13 @@ export async function registerRoutes(
   });
 
   // === SEED & ALERTS ===
-  // Run comprehensive seed first (restores all live data on any fresh/remixed DB)
-  await seedComprehensive();
+  // Run comprehensive seed ONLY on a completely fresh (empty) database.
+  // If any users already exist, skip it — this prevents deleted users/data
+  // from being re-inserted on every restart.
+  const existingUsers = await storage.getAllUsers();
+  if (existingUsers.length === 0) {
+    await seedComprehensive();
+  }
   // Then run the standard seed (admin creation guard + farm repair)
   await seedDatabase(hashPassword);
   // Run alert checks for every active user so each user gets their own scoped alerts
