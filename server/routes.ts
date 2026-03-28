@@ -7,8 +7,8 @@ import { setupAuth } from "./auth";
 import passport from "passport";
 import OpenAI from "openai";
 import { db } from "./db";
-import { farms, flocks } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { farms, flocks, feedTypes } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 import { seedComprehensive } from "./seed";
 
 const openai = new OpenAI({
@@ -402,8 +402,17 @@ export async function registerRoutes(
   app.post(api.feed.consumption.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.feed.consumption.create.input.parse(req.body);
-      const consumption = await storage.createFeedConsumption({ ...input, userId: (req.user as any).id });
-      await checkAlerts(getScopeUserId(req));
+      const userId = (req.user as any).id;
+
+      // Ensure the flock and feed type both belong to the requesting user
+      const [ownedFlock] = await db.select().from(flocks).where(and(eq(flocks.id, input.flockId), eq(flocks.userId, userId)));
+      if (!ownedFlock) return res.status(403).json({ message: "Flock does not belong to you." });
+
+      const [ownedFeedType] = await db.select().from(feedTypes).where(and(eq(feedTypes.id, input.feedTypeId), eq(feedTypes.userId, userId)));
+      if (!ownedFeedType) return res.status(403).json({ message: "Feed type does not belong to you." });
+
+      const consumption = await storage.createFeedConsumption({ ...input, userId });
+      await checkAlerts(userId);
       res.status(201).json(consumption);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -438,8 +447,14 @@ export async function registerRoutes(
   app.post(api.eggs.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.eggs.create.input.parse(req.body);
-      const production = await storage.createEggProduction({ ...input, userId: (req.user as any).id });
-      await checkAlerts(getScopeUserId(req));
+      const userId = (req.user as any).id;
+
+      // Ensure the flock belongs to the requesting user
+      const [ownedFlock] = await db.select().from(flocks).where(and(eq(flocks.id, input.flockId), eq(flocks.userId, userId)));
+      if (!ownedFlock) return res.status(403).json({ message: "Flock does not belong to you." });
+
+      const production = await storage.createEggProduction({ ...input, userId });
+      await checkAlerts(userId);
       res.status(201).json(production);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -474,7 +489,15 @@ export async function registerRoutes(
   app.post(api.sales.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.sales.create.input.parse(req.body);
-      const sale = await storage.createSale({ ...input, userId: (req.user as any).id });
+      const userId = (req.user as any).id;
+
+      // If a flockId is provided, ensure it belongs to the requesting user
+      if (input.flockId) {
+        const [ownedFlock] = await db.select().from(flocks).where(and(eq(flocks.id, input.flockId), eq(flocks.userId, userId)));
+        if (!ownedFlock) return res.status(403).json({ message: "Flock does not belong to you." });
+      }
+
+      const sale = await storage.createSale({ ...input, userId });
       res.status(201).json(sale);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -860,9 +883,8 @@ async function seedDatabase(hashPassword: (pwd: string) => Promise<string>) {
     }
   }
 
-  // --- Step 2: Repair data isolation — every user with flocks must have their own farm ---
-  // This runs every startup and only creates what is missing; never modifies existing records.
-  await repairUserFarms();
+  // Note: repairUserFarms() was removed — the flock-create endpoint now auto-assigns a
+  // personal farm, so no startup repair is needed.
 }
 
 // Ensures every non-admin user who has flocks but no personal farm gets one created,
