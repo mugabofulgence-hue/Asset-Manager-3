@@ -56,11 +56,12 @@ export default function Dashboard() {
   // Build a 14-day rolling production trend from real egg production data
   const productionData = useMemo(() => {
     const today = new Date();
-    // Sum production per date string
+    // Sum good (non-damaged) eggs per date: production eggs = quantity - damaged
     const byDate: Record<string, number> = {};
     for (const rec of eggRecords) {
       const key = rec.date;
-      byDate[key] = (byDate[key] || 0) + rec.quantity;
+      const goodEggs = rec.quantity - (rec.damaged ?? 0);
+      byDate[key] = (byDate[key] || 0) + goodEggs;
     }
     // Build 14-day window (oldest → newest)
     const days = Array.from({ length: 14 }, (_, i) => {
@@ -195,7 +196,7 @@ export default function Dashboard() {
               <Egg className="w-4 h-4 text-amber-500" />
               Production Trends
             </CardTitle>
-            <CardDescription>Daily egg production — last 14 days (your records only)</CardDescription>
+            <CardDescription>Daily good eggs (produced − damaged) — last 14 days (your records only)</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[300px] w-full">
@@ -227,7 +228,7 @@ export default function Dashboard() {
                     <Tooltip
                       contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
                       itemStyle={{ color: 'hsl(var(--foreground))' }}
-                      formatter={(value: number) => [value.toLocaleString() + " eggs", "Produced"]}
+                      formatter={(value: number) => [value.toLocaleString() + " eggs", "Good Eggs (produced − damaged)"]}
                     />
                     <Area
                       type="monotone"
