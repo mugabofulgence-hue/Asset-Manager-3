@@ -153,6 +153,45 @@ export async function registerRoutes(
     }
   });
 
+  app.put('/api/admin/users/:id/password', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const targetId = Number(req.params.id);
+      const requesterId = (req.user as any).id;
+      const { newPassword, currentPassword } = req.body;
+
+      if (!newPassword || newPassword.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters." });
+      }
+
+      // If changing own password, verify current password first
+      if (targetId === requesterId) {
+        if (!currentPassword) {
+          return res.status(400).json({ message: "Current password is required to change your own password." });
+        }
+        const self = await storage.getUser(requesterId);
+        if (!self) return res.status(404).json({ message: "User not found." });
+        const { comparePasswords } = setupAuth as any;
+        // Re-use auth module comparison via local import
+        const crypto = await import("crypto");
+        const { promisify } = await import("util");
+        const scryptAsync = promisify(crypto.scrypt);
+        const [storedHash, salt] = self.password.split(".");
+        const suppliedBuf = (await scryptAsync(currentPassword, salt, 64)) as Buffer;
+        const storedBuf = Buffer.from(storedHash, "hex");
+        if (!crypto.timingSafeEqual(suppliedBuf, storedBuf)) {
+          return res.status(403).json({ message: "Current password is incorrect." });
+        }
+      }
+
+      const hashed = await hashPassword(newPassword);
+      await storage.updateUser(targetId, { password: hashed });
+      res.json({ message: "Password updated successfully." });
+    } catch (err) {
+      console.error("Change password error:", err);
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  });
+
   app.delete('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
     try {
       const targetId = Number(req.params.id);
