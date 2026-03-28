@@ -8,7 +8,7 @@ import {
   type Expense, type Income, type RawMaterial, type RawMaterialPurchase, type RawMaterialUsage, type Alert,
   type InsertUser
 } from "@shared/schema";
-import { eq, sum, desc, sql, and, gte } from "drizzle-orm";
+import { eq, sum, desc, sql, and, gte, inArray, isNull } from "drizzle-orm";
 
 export interface IStorage {
   // User
@@ -143,6 +143,89 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteUser(id: number): Promise<void> {
+    // Gather IDs of related entities owned by this user
+    const userFarms = await db.select({ id: farms.id }).from(farms).where(eq(farms.userId, id));
+    const farmIds = userFarms.map(f => f.id);
+
+    const userFlocks = await db.select({ id: flocks.id }).from(flocks).where(eq(flocks.userId, id));
+    const flockIds = userFlocks.map(f => f.id);
+
+    const userFeedTypes = await db.select({ id: feedTypes.id }).from(feedTypes).where(eq(feedTypes.userId, id));
+    const feedTypeIds = userFeedTypes.map(f => f.id);
+
+    const userRawMaterials = await db.select({ id: rawMaterials.id }).from(rawMaterials).where(eq(rawMaterials.userId, id));
+    const rawMaterialIds = userRawMaterials.map(r => r.id);
+
+    // 1. Null-out approvedBy references from other users' records that point to this user
+    await db.update(flocks).set({ approvedBy: null }).where(eq(flocks.approvedBy, id));
+    await db.update(feedPurchases).set({ approvedBy: null }).where(eq(feedPurchases.approvedBy, id));
+
+    // 2. Delete leaf records first (those with no dependents)
+    await db.delete(alerts).where(eq(alerts.userId, id));
+    await db.delete(incomes).where(eq(incomes.userId, id));
+
+    // 3. Delete feed consumption (depends on flocks and feedTypes)
+    if (flockIds.length > 0) {
+      await db.delete(feedConsumption).where(inArray(feedConsumption.flockId, flockIds));
+    }
+    if (feedTypeIds.length > 0) {
+      await db.delete(feedConsumption).where(inArray(feedConsumption.feedTypeId, feedTypeIds));
+    }
+    await db.delete(feedConsumption).where(eq(feedConsumption.userId, id));
+
+    // 4. Delete egg production (depends on flocks)
+    if (flockIds.length > 0) {
+      await db.delete(eggProduction).where(inArray(eggProduction.flockId, flockIds));
+    }
+    await db.delete(eggProduction).where(eq(eggProduction.userId, id));
+
+    // 5. Delete sales (depends on flocks)
+    if (flockIds.length > 0) {
+      await db.delete(sales).where(inArray(sales.flockId, flockIds));
+    }
+    await db.delete(sales).where(eq(sales.userId, id));
+
+    // 6. Delete feed purchases (depends on feedTypes)
+    if (feedTypeIds.length > 0) {
+      await db.delete(feedPurchases).where(inArray(feedPurchases.feedTypeId, feedTypeIds));
+    }
+    await db.delete(feedPurchases).where(eq(feedPurchases.userId, id));
+
+    // 7. Delete feedTypes
+    if (feedTypeIds.length > 0) {
+      await db.delete(feedTypes).where(inArray(feedTypes.id, feedTypeIds));
+    }
+
+    // 8. Delete flocks (depends on farms)
+    if (flockIds.length > 0) {
+      await db.delete(flocks).where(inArray(flocks.id, flockIds));
+    }
+
+    // 9. Delete expenses (depends on farms)
+    if (farmIds.length > 0) {
+      await db.delete(expenses).where(inArray(expenses.farmId, farmIds));
+    }
+    await db.delete(expenses).where(eq(expenses.userId, id));
+
+    // 10. Delete farms
+    if (farmIds.length > 0) {
+      await db.delete(farms).where(inArray(farms.id, farmIds));
+    }
+
+    // 11. Delete raw material usage and purchases (depends on rawMaterials)
+    if (rawMaterialIds.length > 0) {
+      await db.delete(rawMaterialUsage).where(inArray(rawMaterialUsage.rawMaterialId, rawMaterialIds));
+      await db.delete(rawMaterialPurchases).where(inArray(rawMaterialPurchases.rawMaterialId, rawMaterialIds));
+    }
+    await db.delete(rawMaterialUsage).where(eq(rawMaterialUsage.userId, id));
+    await db.delete(rawMaterialPurchases).where(eq(rawMaterialPurchases.userId, id));
+
+    // 12. Delete raw materials
+    if (rawMaterialIds.length > 0) {
+      await db.delete(rawMaterials).where(inArray(rawMaterials.id, rawMaterialIds));
+    }
+
+    // 13. Finally delete the user
     await db.delete(users).where(eq(users.id, id));
   }
 
