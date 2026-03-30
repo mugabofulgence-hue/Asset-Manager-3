@@ -284,7 +284,8 @@ export async function registerRoutes(
   app.put(api.flocks.update.path, requireAuth, async (req, res) => {
     try {
       const input = api.flocks.update.input.parse(req.body);
-      const flock = await storage.updateFlock(Number(req.params.id), input);
+      const flock = await storage.updateFlock(Number(req.params.id), input, getScopeUserId(req));
+      if (!flock) return res.status(404).json({ message: "Flock not found or access denied" });
       res.json(flock);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -293,7 +294,7 @@ export async function registerRoutes(
   });
 
   app.delete("/api/flocks/:id", requireAuth, async (req, res) => {
-    await storage.deleteFlock(Number(req.params.id));
+    await storage.deleteFlock(Number(req.params.id), getScopeUserId(req));
     res.sendStatus(204);
   });
 
@@ -330,7 +331,8 @@ export async function registerRoutes(
   app.patch("/api/feed-types/:id", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      const updated = await storage.updateFeedType(id, req.body);
+      const updated = await storage.updateFeedType(id, req.body, getScopeUserId(req));
+      if (!updated) return res.status(404).json({ message: "Feed type not found or access denied" });
       res.json(updated);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -340,7 +342,7 @@ export async function registerRoutes(
   app.delete("/api/feed-types/:id", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      await storage.deleteFeedType(id);
+      await storage.deleteFeedType(id, getScopeUserId(req));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -369,7 +371,8 @@ export async function registerRoutes(
 
   app.put("/api/feed/purchases/:id", requireAuth, async (req, res) => {
     try {
-      const purchase = await storage.updateFeedPurchase(Number(req.params.id), req.body);
+      const purchase = await storage.updateFeedPurchase(Number(req.params.id), req.body, getScopeUserId(req));
+      if (!purchase) return res.status(404).json({ message: "Feed purchase not found or access denied" });
       res.json(purchase);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -377,7 +380,7 @@ export async function registerRoutes(
   });
 
   app.delete("/api/feed/purchases/:id", requireAuth, async (req, res) => {
-    await storage.deleteFeedPurchase(Number(req.params.id));
+    await storage.deleteFeedPurchase(Number(req.params.id), getScopeUserId(req));
     res.sendStatus(204);
   });
 
@@ -402,7 +405,15 @@ export async function registerRoutes(
   app.post(api.feed.consumption.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.feed.consumption.create.input.parse(req.body);
-      const consumption = await storage.createFeedConsumption({ ...input, userId: (req.user as any).id });
+      const userId = (req.user as any).id;
+
+      // Validate flock belongs to requesting user
+      const flock = await storage.getFlock(input.flockId);
+      if (!flock || flock.userId !== userId) {
+        return res.status(403).json({ message: "Flock not found or access denied" });
+      }
+
+      const consumption = await storage.createFeedConsumption({ ...input, userId });
       await checkAlerts(getScopeUserId(req));
       res.status(201).json(consumption);
     } catch (err) {
@@ -413,7 +424,7 @@ export async function registerRoutes(
 
   app.delete("/api/feed/consumption/:id", requireAuth, async (req, res) => {
     try {
-      await storage.deleteFeedConsumption(Number(req.params.id));
+      await storage.deleteFeedConsumption(Number(req.params.id), getScopeUserId(req));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -438,7 +449,17 @@ export async function registerRoutes(
   app.post(api.eggs.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.eggs.create.input.parse(req.body);
-      const production = await storage.createEggProduction({ ...input, userId: (req.user as any).id });
+      const userId = (req.user as any).id;
+
+      // Validate flock belongs to requesting user
+      if (input.flockId) {
+        const flock = await storage.getFlock(input.flockId);
+        if (!flock || flock.userId !== userId) {
+          return res.status(403).json({ message: "Flock not found or access denied" });
+        }
+      }
+
+      const production = await storage.createEggProduction({ ...input, userId });
       await checkAlerts(getScopeUserId(req));
       res.status(201).json(production);
     } catch (err) {
@@ -449,7 +470,8 @@ export async function registerRoutes(
 
   app.put("/api/eggs/:id", requireAuth, async (req, res) => {
     try {
-      const updated = await storage.updateEggProduction(Number(req.params.id), req.body);
+      const updated = await storage.updateEggProduction(Number(req.params.id), req.body, getScopeUserId(req));
+      if (!updated) return res.status(404).json({ message: "Egg production record not found or access denied" });
       res.json(updated);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -458,7 +480,7 @@ export async function registerRoutes(
 
   app.delete("/api/eggs/:id", requireAuth, async (req, res) => {
     try {
-      await storage.deleteEggProduction(Number(req.params.id));
+      await storage.deleteEggProduction(Number(req.params.id), getScopeUserId(req));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -474,7 +496,17 @@ export async function registerRoutes(
   app.post(api.sales.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.sales.create.input.parse(req.body);
-      const sale = await storage.createSale({ ...input, userId: (req.user as any).id });
+      const userId = (req.user as any).id;
+
+      // Validate flock belongs to requesting user (if provided)
+      if (input.flockId) {
+        const flock = await storage.getFlock(input.flockId);
+        if (!flock || flock.userId !== userId) {
+          return res.status(403).json({ message: "Flock not found or access denied" });
+        }
+      }
+
+      const sale = await storage.createSale({ ...input, userId });
       res.status(201).json(sale);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -484,7 +516,8 @@ export async function registerRoutes(
 
   app.put("/api/sales/:id", requireAuth, async (req, res) => {
     try {
-      const updated = await storage.updateSale(Number(req.params.id), req.body);
+      const updated = await storage.updateSale(Number(req.params.id), req.body, getScopeUserId(req));
+      if (!updated) return res.status(404).json({ message: "Sale not found or access denied" });
       res.json(updated);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -493,7 +526,7 @@ export async function registerRoutes(
 
   app.delete("/api/sales/:id", requireAuth, async (req, res) => {
     try {
-      await storage.deleteSale(Number(req.params.id));
+      await storage.deleteSale(Number(req.params.id), getScopeUserId(req));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -519,7 +552,8 @@ export async function registerRoutes(
 
   app.put("/api/expenses/:id", requireAuth, async (req, res) => {
     try {
-      const updated = await storage.updateExpense(Number(req.params.id), req.body);
+      const updated = await storage.updateExpense(Number(req.params.id), req.body, getScopeUserId(req));
+      if (!updated) return res.status(404).json({ message: "Expense not found or access denied" });
       res.json(updated);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -528,7 +562,7 @@ export async function registerRoutes(
 
   app.delete("/api/expenses/:id", requireAuth, async (req, res) => {
     try {
-      await storage.deleteExpense(Number(req.params.id));
+      await storage.deleteExpense(Number(req.params.id), getScopeUserId(req));
       res.status(204).send();
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -555,7 +589,8 @@ export async function registerRoutes(
   app.patch(api.incomes.update.path, requireAuth, async (req, res) => {
     try {
       const input = api.incomes.update.input.parse(req.body);
-      const income = await storage.updateIncome(Number(req.params.id), input);
+      const income = await storage.updateIncome(Number(req.params.id), input, getScopeUserId(req));
+      if (!income) return res.status(404).json({ message: "Income not found or access denied" });
       res.json(income);
     } catch (err) {
       if (err instanceof z.ZodError) res.status(400).json(err.errors);
@@ -564,7 +599,7 @@ export async function registerRoutes(
   });
 
   app.delete(api.incomes.delete.path, requireAuth, async (req, res) => {
-    await storage.deleteIncome(Number(req.params.id));
+    await storage.deleteIncome(Number(req.params.id), getScopeUserId(req));
     res.sendStatus(204);
   });
 
@@ -586,7 +621,8 @@ export async function registerRoutes(
 
   app.put("/api/raw-materials/:id", requireAuth, async (req, res) => {
     try {
-      const material = await storage.updateRawMaterial(Number(req.params.id), req.body);
+      const material = await storage.updateRawMaterial(Number(req.params.id), req.body, getScopeUserId(req));
+      if (!material) return res.status(404).json({ message: "Raw material not found or access denied" });
       res.json(material);
     } catch (err) {
       res.status(500).json({ message: "Internal Server Error" });
@@ -594,7 +630,7 @@ export async function registerRoutes(
   });
 
   app.delete("/api/raw-materials/:id", requireAuth, async (req, res) => {
-    await storage.deleteRawMaterial(Number(req.params.id));
+    await storage.deleteRawMaterial(Number(req.params.id), getScopeUserId(req));
     res.sendStatus(204);
   });
 
@@ -614,7 +650,7 @@ export async function registerRoutes(
   });
 
   app.delete("/api/raw-material-purchases/:id", requireAuth, async (req, res) => {
-    await storage.deleteRawMaterialPurchase(Number(req.params.id));
+    await storage.deleteRawMaterialPurchase(Number(req.params.id), getScopeUserId(req));
     res.sendStatus(204);
   });
 
@@ -634,7 +670,7 @@ export async function registerRoutes(
   });
 
   app.delete("/api/raw-material-usage/:id", requireAuth, async (req, res) => {
-    await storage.deleteRawMaterialUsage(Number(req.params.id));
+    await storage.deleteRawMaterialUsage(Number(req.params.id), getScopeUserId(req));
     res.sendStatus(204);
   });
 

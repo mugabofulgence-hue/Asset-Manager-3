@@ -26,30 +26,30 @@ export interface IStorage {
   getFlocks(userId?: number): Promise<Flock[]>;
   getFlock(id: number): Promise<Flock | undefined>;
   createFlock(flock: any): Promise<Flock>;
-  updateFlock(id: number, flock: any): Promise<Flock>;
-  deleteFlock(id: number): Promise<void>;
+  updateFlock(id: number, flock: any, userId?: number): Promise<Flock>;
+  deleteFlock(id: number, userId?: number): Promise<void>;
 
   // Feed
   getFeedTypes(userId?: number): Promise<FeedType[]>;
   createFeedType(feedType: any): Promise<FeedType>;
-  updateFeedType(id: number, feedType: any): Promise<FeedType>;
-  deleteFeedType(id: number): Promise<void>;
+  updateFeedType(id: number, feedType: any, userId?: number): Promise<FeedType>;
+  deleteFeedType(id: number, userId?: number): Promise<void>;
   getFeedPurchases(userId?: number): Promise<FeedPurchase[]>;
   getFeedPurchase(id: number): Promise<FeedPurchase | undefined>;
   createFeedPurchase(purchase: any): Promise<FeedPurchase>;
-  updateFeedPurchase(id: number, purchase: any): Promise<FeedPurchase>;
-  deleteFeedPurchase(id: number): Promise<void>;
+  updateFeedPurchase(id: number, purchase: any, userId?: number): Promise<FeedPurchase>;
+  deleteFeedPurchase(id: number, userId?: number): Promise<void>;
   getFeedConsumption(userId?: number): Promise<FeedConsumption[]>;
   createFeedConsumption(consumption: any): Promise<FeedConsumption>;
-  deleteFeedConsumption(id: number): Promise<void>;
+  deleteFeedConsumption(id: number, userId?: number): Promise<void>;
   getFeedStock(feedTypeId: number, userId?: number): Promise<number>;
   getAllFeedStockSummary(userId?: number): Promise<Array<FeedType & { stockBalance: number; isLowStock: boolean; isCriticalStock: boolean }>>;
 
   // Eggs
   getEggProduction(userId?: number): Promise<EggProduction[]>;
   createEggProduction(production: any): Promise<EggProduction>;
-  updateEggProduction(id: number, data: any): Promise<EggProduction>;
-  deleteEggProduction(id: number): Promise<void>;
+  updateEggProduction(id: number, data: any, userId?: number): Promise<EggProduction>;
+  deleteEggProduction(id: number, userId?: number): Promise<void>;
   getEggStock(flockId?: number, userId?: number): Promise<number>;
   getEggProductionToday(userId?: number): Promise<number>;
 
@@ -57,37 +57,37 @@ export interface IStorage {
   getSales(userId?: number): Promise<Sale[]>;
   getRecentSales(userId?: number): Promise<number>;
   createSale(sale: any): Promise<Sale>;
-  updateSale(id: number, data: any): Promise<Sale>;
-  deleteSale(id: number): Promise<void>;
+  updateSale(id: number, data: any, userId?: number): Promise<Sale>;
+  deleteSale(id: number, userId?: number): Promise<void>;
 
   // Expenses
   getExpenses(userId?: number): Promise<Expense[]>;
   createExpense(expense: any): Promise<Expense>;
-  updateExpense(id: number, data: any): Promise<Expense>;
-  deleteExpense(id: number): Promise<void>;
+  updateExpense(id: number, data: any, userId?: number): Promise<Expense>;
+  deleteExpense(id: number, userId?: number): Promise<void>;
 
   // Income
   getIncomes(userId?: number): Promise<Income[]>;
   createIncome(income: any): Promise<Income>;
-  updateIncome(id: number, income: any): Promise<Income>;
-  deleteIncome(id: number): Promise<void>;
+  updateIncome(id: number, income: any, userId?: number): Promise<Income>;
+  deleteIncome(id: number, userId?: number): Promise<void>;
 
   // Raw Materials
   getRawMaterials(userId?: number): Promise<RawMaterial[]>;
   getRawMaterial(id: number): Promise<RawMaterial | undefined>;
   createRawMaterial(material: any): Promise<RawMaterial>;
-  updateRawMaterial(id: number, material: any): Promise<RawMaterial>;
-  deleteRawMaterial(id: number): Promise<void>;
+  updateRawMaterial(id: number, material: any, userId?: number): Promise<RawMaterial>;
+  deleteRawMaterial(id: number, userId?: number): Promise<void>;
 
   // Raw Material Purchases
   getRawMaterialPurchases(userId?: number): Promise<RawMaterialPurchase[]>;
   createRawMaterialPurchase(purchase: any): Promise<RawMaterialPurchase>;
-  deleteRawMaterialPurchase(id: number): Promise<void>;
+  deleteRawMaterialPurchase(id: number, userId?: number): Promise<void>;
 
   // Raw Material Usage
   getRawMaterialUsage(userId?: number): Promise<RawMaterialUsage[]>;
   createRawMaterialUsage(usage: any): Promise<RawMaterialUsage>;
-  deleteRawMaterialUsage(id: number): Promise<void>;
+  deleteRawMaterialUsage(id: number, userId?: number): Promise<void>;
 
   // Alerts
   getAlerts(userId?: number): Promise<Alert[]>;
@@ -115,6 +115,12 @@ export interface IStorage {
 function userFilter(table: any, userId?: number) {
   if (userId === undefined) return undefined;
   return eq(table.userId, userId);
+}
+
+// Builds a WHERE clause: always filters by primary key, also by userId when provided
+function ownerWhere(table: any, id: number, userId?: number) {
+  if (userId !== undefined) return and(eq(table.id, id), eq(table.userId, userId));
+  return eq(table.id, id);
 }
 
 export class DatabaseStorage implements IStorage {
@@ -256,13 +262,13 @@ export class DatabaseStorage implements IStorage {
     return newFlock;
   }
 
-  async updateFlock(id: number, update: any): Promise<Flock> {
-    const [updated] = await db.update(flocks).set(update).where(eq(flocks.id, id)).returning();
+  async updateFlock(id: number, update: any, userId?: number): Promise<Flock> {
+    const [updated] = await db.update(flocks).set(update).where(ownerWhere(flocks, id, userId)).returning();
     return updated;
   }
 
-  async deleteFlock(id: number): Promise<void> {
-    await db.delete(flocks).where(eq(flocks.id, id));
+  async deleteFlock(id: number, userId?: number): Promise<void> {
+    await db.delete(flocks).where(ownerWhere(flocks, id, userId));
   }
 
   async getFeedTypes(userId?: number): Promise<FeedType[]> {
@@ -276,13 +282,13 @@ export class DatabaseStorage implements IStorage {
     return newType;
   }
 
-  async updateFeedType(id: number, feedType: any): Promise<FeedType> {
-    const [updated] = await db.update(feedTypes).set(feedType).where(eq(feedTypes.id, id)).returning();
+  async updateFeedType(id: number, feedType: any, userId?: number): Promise<FeedType> {
+    const [updated] = await db.update(feedTypes).set(feedType).where(ownerWhere(feedTypes, id, userId)).returning();
     return updated;
   }
 
-  async deleteFeedType(id: number): Promise<void> {
-    await db.delete(feedTypes).where(eq(feedTypes.id, id));
+  async deleteFeedType(id: number, userId?: number): Promise<void> {
+    await db.delete(feedTypes).where(ownerWhere(feedTypes, id, userId));
   }
 
   async getFeedPurchases(userId?: number): Promise<FeedPurchase[]> {
@@ -301,13 +307,13 @@ export class DatabaseStorage implements IStorage {
     return newPurchase;
   }
 
-  async updateFeedPurchase(id: number, update: any): Promise<FeedPurchase> {
-    const [updated] = await db.update(feedPurchases).set(update).where(eq(feedPurchases.id, id)).returning();
+  async updateFeedPurchase(id: number, update: any, userId?: number): Promise<FeedPurchase> {
+    const [updated] = await db.update(feedPurchases).set(update).where(ownerWhere(feedPurchases, id, userId)).returning();
     return updated;
   }
 
-  async deleteFeedPurchase(id: number): Promise<void> {
-    await db.delete(feedPurchases).where(eq(feedPurchases.id, id));
+  async deleteFeedPurchase(id: number, userId?: number): Promise<void> {
+    await db.delete(feedPurchases).where(ownerWhere(feedPurchases, id, userId));
   }
 
   async getFeedConsumption(userId?: number): Promise<FeedConsumption[]> {
@@ -321,8 +327,8 @@ export class DatabaseStorage implements IStorage {
     return newConsumption;
   }
 
-  async deleteFeedConsumption(id: number): Promise<void> {
-    await db.delete(feedConsumption).where(eq(feedConsumption.id, id));
+  async deleteFeedConsumption(id: number, userId?: number): Promise<void> {
+    await db.delete(feedConsumption).where(ownerWhere(feedConsumption, id, userId));
   }
 
   async getFeedStock(feedTypeId: number, userId?: number): Promise<number> {
@@ -373,13 +379,13 @@ export class DatabaseStorage implements IStorage {
     return newProduction;
   }
 
-  async updateEggProduction(id: number, data: any): Promise<EggProduction> {
-    const [updated] = await db.update(eggProduction).set(data).where(eq(eggProduction.id, id)).returning();
+  async updateEggProduction(id: number, data: any, userId?: number): Promise<EggProduction> {
+    const [updated] = await db.update(eggProduction).set(data).where(ownerWhere(eggProduction, id, userId)).returning();
     return updated;
   }
 
-  async deleteEggProduction(id: number): Promise<void> {
-    await db.delete(eggProduction).where(eq(eggProduction.id, id));
+  async deleteEggProduction(id: number, userId?: number): Promise<void> {
+    await db.delete(eggProduction).where(ownerWhere(eggProduction, id, userId));
   }
 
   async getEggStock(flockId?: number, userId?: number): Promise<number> {
@@ -452,13 +458,13 @@ export class DatabaseStorage implements IStorage {
     return newSale;
   }
 
-  async updateSale(id: number, data: any): Promise<Sale> {
-    const [updated] = await db.update(sales).set(data).where(eq(sales.id, id)).returning();
+  async updateSale(id: number, data: any, userId?: number): Promise<Sale> {
+    const [updated] = await db.update(sales).set(data).where(ownerWhere(sales, id, userId)).returning();
     return updated;
   }
 
-  async deleteSale(id: number): Promise<void> {
-    await db.delete(sales).where(eq(sales.id, id));
+  async deleteSale(id: number, userId?: number): Promise<void> {
+    await db.delete(sales).where(ownerWhere(sales, id, userId));
   }
 
   async getExpenses(userId?: number): Promise<Expense[]> {
@@ -472,13 +478,13 @@ export class DatabaseStorage implements IStorage {
     return newExpense;
   }
 
-  async updateExpense(id: number, data: any): Promise<Expense> {
-    const [updated] = await db.update(expenses).set(data).where(eq(expenses.id, id)).returning();
+  async updateExpense(id: number, data: any, userId?: number): Promise<Expense> {
+    const [updated] = await db.update(expenses).set(data).where(ownerWhere(expenses, id, userId)).returning();
     return updated;
   }
 
-  async deleteExpense(id: number): Promise<void> {
-    await db.delete(expenses).where(eq(expenses.id, id));
+  async deleteExpense(id: number, userId?: number): Promise<void> {
+    await db.delete(expenses).where(ownerWhere(expenses, id, userId));
   }
 
   async getIncomes(userId?: number): Promise<Income[]> {
@@ -492,13 +498,13 @@ export class DatabaseStorage implements IStorage {
     return newIncome;
   }
 
-  async updateIncome(id: number, update: any): Promise<Income> {
-    const [updated] = await db.update(incomes).set(update).where(eq(incomes.id, id)).returning();
+  async updateIncome(id: number, update: any, userId?: number): Promise<Income> {
+    const [updated] = await db.update(incomes).set(update).where(ownerWhere(incomes, id, userId)).returning();
     return updated;
   }
 
-  async deleteIncome(id: number): Promise<void> {
-    await db.delete(incomes).where(eq(incomes.id, id));
+  async deleteIncome(id: number, userId?: number): Promise<void> {
+    await db.delete(incomes).where(ownerWhere(incomes, id, userId));
   }
 
   async getRawMaterials(userId?: number): Promise<RawMaterial[]> {
@@ -517,13 +523,13 @@ export class DatabaseStorage implements IStorage {
     return newMaterial;
   }
 
-  async updateRawMaterial(id: number, update: any): Promise<RawMaterial> {
-    const [updated] = await db.update(rawMaterials).set(update).where(eq(rawMaterials.id, id)).returning();
+  async updateRawMaterial(id: number, update: any, userId?: number): Promise<RawMaterial> {
+    const [updated] = await db.update(rawMaterials).set(update).where(ownerWhere(rawMaterials, id, userId)).returning();
     return updated;
   }
 
-  async deleteRawMaterial(id: number): Promise<void> {
-    await db.delete(rawMaterials).where(eq(rawMaterials.id, id));
+  async deleteRawMaterial(id: number, userId?: number): Promise<void> {
+    await db.delete(rawMaterials).where(ownerWhere(rawMaterials, id, userId));
   }
 
   async getRawMaterialPurchases(userId?: number): Promise<RawMaterialPurchase[]> {
@@ -544,8 +550,8 @@ export class DatabaseStorage implements IStorage {
     return newPurchase;
   }
 
-  async deleteRawMaterialPurchase(id: number): Promise<void> {
-    await db.delete(rawMaterialPurchases).where(eq(rawMaterialPurchases.id, id));
+  async deleteRawMaterialPurchase(id: number, userId?: number): Promise<void> {
+    await db.delete(rawMaterialPurchases).where(ownerWhere(rawMaterialPurchases, id, userId));
   }
 
   async getRawMaterialUsage(userId?: number): Promise<RawMaterialUsage[]> {
@@ -566,8 +572,8 @@ export class DatabaseStorage implements IStorage {
     return newUsage;
   }
 
-  async deleteRawMaterialUsage(id: number): Promise<void> {
-    await db.delete(rawMaterialUsage).where(eq(rawMaterialUsage.id, id));
+  async deleteRawMaterialUsage(id: number, userId?: number): Promise<void> {
+    await db.delete(rawMaterialUsage).where(ownerWhere(rawMaterialUsage, id, userId));
   }
 
   async getAlerts(userId?: number): Promise<Alert[]> {
