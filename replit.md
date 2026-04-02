@@ -70,6 +70,20 @@ Preferred communication style: Simple, everyday language.
 - Frontend uses `useAuth` hook for auth state management
 - Unauthenticated users redirected to `/auth` login page
 
+### Data Isolation & Security
+- Every authenticated user sees **only their own data** — all list/get queries filter by `userId`
+- `getScopeUserId(req)` extracts the current user's ID for all scoped queries
+- `ownerWhere(table, id, userId?)` helper in `storage.ts` enforces ownership on every UPDATE and DELETE — a user can only mutate records they own
+- Flock ownership validated on create for egg production, sales, and feed consumption (prevents cross-user flock injection)
+- Internal operations (admin `deleteUser`, seed, farm repair) bypass userId scoping by passing `undefined`
+- New users start with zero data; their personal farm is auto-created when an admin activates their account
+
+### Seed & Remix Safety
+- `server/seed.ts` — `seedComprehensive()` encodes all live data (users, farms, flocks, feed, eggs, sales, expenses)
+- Runs on **every startup** — 100% additive; every INSERT uses `ON CONFLICT DO NOTHING` so existing data is never touched
+- All sequences advanced past the highest seeded ID to prevent ID collisions with new records
+- When the project is remixed or shared, the full production database is automatically restored on first boot
+
 ### Build & Deployment
 - **Dev**: `npm run dev` — tsx runs server with Vite middleware for HMR
 - **Build**: `npm run build` — Vite builds client to `dist/public/`, esbuild bundles server to `dist/index.cjs`
