@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "boLRcow7mdtUmfUFFzZp3"
+uri = "file://backup.log"
+type = "unspecified"
+title = "Full PostgreSQL Backup (backup.sql) — Poultry Farm DB"
